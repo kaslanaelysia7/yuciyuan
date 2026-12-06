@@ -13,6 +13,9 @@
 --      RLS 拦不住 TRUNCATE，真给出去等于把整张表交出去。
 --   4. 注销要能真的删掉数据 —— 所以必须有一条 DELETE 策略，
 --      否则「注销账号」只是登出，数据还躺在云上。
+--   5. 服务端不存明文。data 这一列装的是客户端信封加密后的密文，
+--      昵称、聊天、头像、打卡、模型 Key 全在里面，服务端没有密钥。
+--      运维能看到的只有：账号 id、上次更新时间、一坨字节。
 -- ============================================================
 
 
@@ -20,15 +23,33 @@
 -- 一行 = 一个人的全部：聊天记录、伙伴人设、偏好、打卡、加密后的 Key。
 create table if not exists public.yueliao_profile (
   owner_id    text        primary key default auth.uid(),   -- 与 auth.users.id 对应
+  -- 已废弃：昵称移进密文了。留着这列只为兼容旧行，客户端不再写入。
   nickname    text        default '',
+  -- 信封加密后的快照，形如 {"v":2,"alg":"A256GCM","iv":"...","ct":"..."}
   data        jsonb       not null default '{}'::jsonb,
+  -- PBKDF2 参数，换设备时用来从密码重新派生 KEK
+  kdf_salt    text,
+  kdf_iter    integer     default 210000,
+  -- 被 KEK 包裹的 DEK（AES-GCM 密文）。服务端没有密码，解不开
+  dek_wrapped text,
   updated_at  timestamptz not null default now()
 );
 
 comment on table  public.yueliao_profile is
-  'One row per account: synced chats, personas, prefs and API key';
+  'One row per account. All personal content is client-side envelope-encrypted';
 comment on column public.yueliao_profile.data is
-  '整份快照。其中 keyEnc 是客户端用登录密码派生密钥加密后的模型 Key，服务端解不开';
+  '信封加密密文（AES-256-GCM）。服务端无密钥，无法解密';
+comment on column public.yueliao_profile.dek_wrapped is
+  '被 KEK（PBKDF2(用户密码)）包裹的数据密钥，服务端无法解开';
+comment on column public.yueliao_profile.kdf_salt is
+  'PBKDF2 盐（非机密，用于换设备重新派生密钥）';
+comment on column public.yueliao_profile.nickname is
+  '已废弃：昵称移入密文，此列不再写入';
+
+-- 老库升级：已经建过表的话，补上后加的三列（可重复执行）
+alter table public.yueliao_profile add column if not exists kdf_salt    text;
+alter table public.yueliao_profile add column if not exists kdf_iter    integer default 210000;
+alter table public.yueliao_profile add column if not exists dek_wrapped text;
 
 alter table public.yueliao_profile enable row level security;
 

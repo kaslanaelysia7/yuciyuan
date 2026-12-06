@@ -22,6 +22,8 @@ cloud.config.local.js
 data/
 workspace/
 server/config.json
+# 电脑端桥服务：只在本机跑，不随 App 分发，也不进公开仓库
+server/
 *.log
 _probe/
 _tmpbak/
@@ -30,3 +32,7 @@ _tmpbak/
 node_modules/
 .DS_Store
 Thumbs.db
+
+# 私有角色卡（作者本机的人设，不进仓库）
+roles.local/
+personas.local.js

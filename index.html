@@ -47,7 +47,12 @@ if (location.protocol === 'file:') {
   .view.on{opacity:1;pointer-events:auto;transform:none;z-index:2}
 
   /* ---------- 登录 ---------- */
-  .login{justify-content:center;padding:0 26px calc(var(--safe-b) + 40px)}
+  /* 以前只写了 justify-content，没写 display:flex —— 那两条属性等于白写，
+     内容一直顶在页面上半截。现在补成真正的纵向居中容器。 */
+  .login{display:flex;flex-direction:column;flex:1;justify-content:center;
+    padding:24px 26px calc(var(--safe-b) + 28px);overflow-y:auto}
+  /* 矮屏（小手机横屏、分屏）先别居中，让内容从顶上排，不然会被切掉 */
+  @media (max-height:620px){ .login{justify-content:flex-start;padding-top:20px} }
   .login .logo{display:flex;flex-direction:column;align-items:center;gap:14px;margin-bottom:34px}
   .login .mark{width:72px;height:72px;border-radius:24px;display:grid;place-items:center;
     background:radial-gradient(120% 120% at 30% 20%,rgba(95,211,196,.32),rgba(11,18,25,.9));
@@ -610,9 +615,9 @@ if (location.protocol === 'file:') {
         <button class="btn pri" id="accRegBtn">注册并登录</button>
       </div>
 
-      <p class="hint" id="accHint" style="text-align:center">账号存在云上：聊天、人设、头像都跟着账号走。</p>
+      <p class="hint" id="accHint" style="text-align:center">登录后聊天记录会在设备间同步，上传前就加密。</p>
       <div class="keyin" id="accSkip">先不登录，只在这台手机上聊 ›</div>
-      <div class="foot">登录后换手机、平板都能接着聊。<br>不登录也能用，只是数据不跟人走。</div>
+      <div class="foot">登录后换手机、平板都能接着聊。<br>不登录也能用，数据只留在这台设备上。</div>
     </div>
   </section>
 
@@ -634,23 +639,12 @@ if (location.protocol === 'file:') {
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c.6-3.6 3.7-5.6 7.5-5.6s6.9 2 7.5 5.6"/></svg>
           <input id="loginName" placeholder="你的昵称" maxlength="12" />
         </div>
-        <div class="inp" id="codeRow" hidden>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="2.4"/><path d="M8 10V7.5a4 4 0 018 0V10"/></svg>
-          <input id="loginCode" placeholder="电脑上的邀请码" maxlength="12" />
-        </div>
-        <div class="inp" id="srvRow" hidden>
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8M12 3.6c2.4 2.4 3.6 5.3 3.6 8.4s-1.2 6-3.6 8.4c-2.4-2.4-3.6-5.3-3.6-8.4S9.6 6 12 3.6z"/></svg>
-          <input id="loginSrv" placeholder="电脑地址，如 http://10.188.219.130:3400" autocapitalize="off" autocorrect="off" spellcheck="false" />
-        </div>
-        <div class="probe" id="srvProbe" hidden><span id="probeTxt">先测一下能不能连上 ›</span></div>
-        <button class="btn pri" id="loginUser">进 入</button>
+        <button class="btn pri" id="loginUser">开 始</button>
       </div>
 
-      <button class="btn ghost" id="loginToAcct">登录 / 注册账号</button>
-      <button class="btn ghost" id="loginOwner" hidden>我是主人 · 管理员登录</button>
-      <div class="keyin" id="loginKeyMode">没有电脑？用我自己的 Key 进入 ›</div>
+      <button class="btn ghost" id="loginToAcct">用邮箱登录 / 注册</button>
 
-      <div class="foot" id="loginFoot">她的记忆和聊天都留在这台手机上。<br>不经过任何服务器，也不回传给别人。</div>
+      <div class="foot" id="loginFoot">聊天和照片都存在这台手机上，用手机的密钥加密。<br>登录账号后会同步一份加密备份，服务端解不开。</div>
       <div class="cred" id="loginCred">by ziyang<span class="zws">​‌‌‌‌​‌​​‌‌​‌​​‌​‌‌‌‌​​‌​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​​‌‌‌​‌‌‌‌‌​​‌‌‌​‌​​‌‌​‌‌​​​‌‌​‌‌‌‌​​‌‌‌​​‌‌​‌​‌​‌‌​​‌​‌​​​​‌‌‌‌​​‌​‌‌​​​​‌​‌‌​​​​​‌‌​‌‌‌‌‌​​​‌‌‌​‌‌​​​‌‌​​‌​​​‌​‌‌‌​​​‌‌​‌‌‌​​‌​‌‌‌​​​‌‌​​​‌​‌‌‌‌‌​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​‌‌​‌​​‌‌​​​‌​​‌‌​​‌​​​‌​‌‌​‌​​‌‌​​​​​​‌‌​‌‌​​‌‌‌‌‌​​​‌‌​​​‌‌​‌‌​‌‌‌‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌‌​​‌​‌‌‌​‌​‌​‌‌​​​‌‌​‌‌​‌​​‌​‌‌‌‌​​‌​‌‌‌​‌​‌​‌‌​​​​‌​‌‌​‌‌‌​​​‌​‌‌‌​​‌‌​​​​‌​‌‌‌​​​​​‌‌‌​​​​</span></div>
     </div>
   </section>
@@ -858,7 +852,7 @@ if (location.protocol === 'file:') {
         <div class="item" id="modelThinkRow" hidden><span class="k">思考强度</span><span class="v" id="modelThink">—</span></div>
         <div class="item tap" id="modelBalRow" hidden><span class="k">账户余额</span><span class="v" id="modelBal">—</span></div>
       </div>
-      <p class="hint" id="modelHint">「连我的电脑」要电脑开着；「自己的 Key」脱离电脑，对话只存在这台手机上。</p>
+      <p class="hint" id="modelHint">Key 只存在这台手机上，和聊天一起加密。她没有自己的服务器，所有回复都从这里直连模型厂商。</p>
 
       <div class="g-title">打卡 · 地图</div>
       <div class="group">

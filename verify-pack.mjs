@@ -4,11 +4,15 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { execFileSync, execSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { deriveKey, PKG, MAGIC } from './pack-enc.mjs';
 
-const APK = process.argv[2] || 'D:/dafeiyu/yueliao/鱼次元.apk';
-const BT = 'D:/dafeiyu/android-toolchain/sdk/build-tools/34.0.0';
-process.env.JAVA_HOME ||= 'D:/dafeiyu/android-toolchain/jdk';
+const DIR = path.dirname(fileURLToPath(import.meta.url));
+const TC = process.env.ANDROID_TOOLCHAIN || 'D:/dafeiyu/android-toolchain';
+const APK = process.argv[2] || path.join(DIR, '鱼次元.apk');
+const BT = process.env.ANDROID_BUILD_TOOLS || path.join(TC, 'sdk', 'build-tools', '34.0.0');
+process.env.JAVA_HOME ||= path.join(TC, 'jdk');
 
 const blob = execFileSync('unzip', ['-p', APK, 'assets/www/index.html.enc'], { maxBuffer: 64 << 20 });
 const certs = execSync(`"${BT}/apksigner.bat" verify --print-certs "${APK}"`, { encoding: 'utf8' });

@@ -124,13 +124,31 @@ localStorage 值 = "ZY1:" + base64( IV(12B) || AES-256-GCM(明文) )
 **代价**：密钥与设备绑定。卸载、换签名重装、从备份恢复都会解不开旧数据。
 所以配套必须有「导出我的数据」（设置 → 数据），且 `allowBackup=false`。
 
-### 3. 云端：一人一行 + 行级安全
+### 3. 云端：服务端只看到一坨密文
 
-`yueliao_profile` 的主键就是 `auth.uid()`，四条策略（select / insert / update / delete）
-全部限定 `owner_id = auth.uid()`。开着 RLS 但没有策略时谁都进不来 —— 这是默认安全值。
+一行 = 一个人：`owner_id` / `data` / `kdf_salt` / `kdf_iter` / `dek_wrapped` / `updated_at`。
+昵称、聊天、头像、打卡、模型 Key 全在 `data` 里 —— 而 `data` 是客户端加密后的结果。
 
-模型 API Key **不以明文上云**：客户端用你的登录密码经 PBKDF2（120k 次）派生密钥，
-在本地加密成 `keyEnc` 才写进快照。服务端只有密文，也没有你的密码。
+用的是信封加密，两层钥匙：
+
+| 东西 | 是什么 | 谁能解开 |
+| --- | --- | --- |
+| DEK | 32 字节随机数，真正加密数据的钥匙 | 拿到包裹的人 |
+| KEK | `PBKDF2-SHA256(登录密码, 账号随机盐, 210000 次)` | 知道密码的人 |
+| `dek_wrapped` | `AES-GCM(KEK, DEK)` | 知道密码的人 |
+| `data` | `AES-GCM(DEK, 快照 JSON)` | 拥有 DEK 的人 |
+
+- **换设备**：输密码 → 派生 KEK → 解开 `dek_wrapped` → 拿到 DEK → 解数据。
+- **改密码**：只用新 KEK 重新包一次 DEK，历史数据不用重写。
+- **服务端能看到的**：账号 id、上次更新时间、两个随机字符串。就这些。
+
+DEK 在本机还会被 Keystore 再包一层，所以重启后同步不用重新输密码。
+
+代价说清楚：**密码忘了 = 云端备份永久打不开**。本机数据还在，导出就能带走 ——
+这条在隐私政策里也写了，不藏着。
+
+RLS 照样保留（四条策略全部限定 `owner_id = auth.uid()`），但它是第二道锁：
+就算哪条策略写错、或者 publishableKey 泄露，别人拿到的也只是一堆密文。
 
 另外显式 `revoke truncate / references / trigger` —— RLS 拦不住 `TRUNCATE`，
 真把这条权限留给 `authenticated`，等于任何一个注册用户都能清空整张表。
@@ -151,7 +169,8 @@ localStorage 值 = "ZY1:" + base64( IV(12B) || AES-256-GCM(明文) )
 | 手机丢失、被取证工具拖走文件 | ✅ 密文，密钥在 Keystore |
 | **手机 root 且攻击者能在你的 App 进程里执行代码** | ❌ 能调用 seal/unseal |
 | **你自己把备份文件发给别人** | ❌ 备份是明文 JSON |
-| 服务端被拖库 | ⚠️ 聊天内容是明文存储（有 RLS，但 DBA 能看） |
+| 服务端被拖库 | ✅ 只有密文，DBA 和运维都解不开 |
+| **服务端主动伪造/注入数据** | ⚠️ AES-GCM 能挡住篡改，但挡不住「干脆不给你」 |
 
 没有系统是绝对安全的。这里的目标是「提高抄和偷的成本」，不是「数学上不可破」。
 
@@ -169,7 +188,6 @@ localStorage 值 = "ZY1:" + base64( IV(12B) || AES-256-GCM(明文) )
 ### 网页版（单文件，发给谁都能打开）
 
 ```bash
-node gen-personas.mjs          # 改过 personas 才需要
 node build-single.mjs          # 产出 鱼次元-手机版.html
 ```
 
@@ -188,7 +206,15 @@ cp android/signing.env.example /path/to/signing.env
 SIGNING_ENV=/path/to/signing.env bash android/build.sh
 ```
 
-工具链路径在 `android/build.sh` 顶部（`TC=`），按自己的 SDK 位置改。
+工具链不用改脚本，用环境变量指：
+
+```bash
+export ANDROID_TOOLCHAIN=/path/to/sdk-root   # 含 jdk/ 和 sdk/ 的目录
+export SIGNING_ENV=/path/to/signing.env
+bash android/build.sh
+```
+
+不设也会按 `~/android-toolchain`、`~/signing/signing.env` 这几个常见位置去找。
 
 自检：
 
@@ -235,7 +261,9 @@ yueliao/
 ├── app.js                  主逻辑：对话、伙伴、记忆、云同步、备份
 ├── checkin.js              打卡、地图、照片（含照片加密）
 ├── feedback.js             建议信箱
-├── personas.js             内置人设（由 gen-personas.mjs 生成）
+├── personas.js             内置示例人设（公开，任何人可改）
+├── personas.local.js       你自己的角色卡（不入库，构建时并进去）
+├── gen-personas.mjs        把 roles.local/*.md 抽成 personas.local.js
 ├── wbcloud.js              云端 SDK（构建时内联）
 ├── cloud.config.js         云端配置的空模板（入库）
 ├── cloud.config.local.js   你的真实配置（不入库）
@@ -243,7 +271,8 @@ yueliao/
 ├── pack-enc.mjs            页面加密 + 生成 ZySeal.java
 ├── verify-pack.mjs         出包自检
 ├── sw.js                   PWA Service Worker（仅网页版）
-├── db/schema.sql           表结构 + RLS
+├── db/schema.sql           表结构 + RLS + 信封加密相关的列
+├── tests/crypto.test.mjs   加密往返测试（node tests/crypto.test.mjs）
 ├── android/
 │   ├── AndroidManifest.xml
 │   ├── build.sh            不用 Gradle 的构建脚本
@@ -253,6 +282,25 @@ yueliao/
 ```
 
 ---
+
+## 换成你自己的角色
+
+内置的 `personas.js` 是两张示例卡，随仓库公开，谁都可以改。
+你自己的角色卡属于个人内容，不该进 git —— 放在 `roles.local/` 里：
+
+```bash
+mkdir -p roles.local
+# 文件名就是角色 id：luo.md → id=luo（覆盖内置那张）
+#                    momo.md → id=momo（新增一位）
+vim roles.local/momo.md
+node gen-personas.mjs        # 生成 personas.local.js（已在 .gitignore）
+node build-single.mjs --apk  # 打包时自动并进去
+```
+
+不想碰文件也行：App 里设置 → 伙伴 → 编辑，留空就是内置那份。
+
+> 角色卡里别写具体的人名、群名、设备路径、某个平台的工具名。
+> 换了设备就失效不说，这些东西本身也不该跟着代码发出去。
 
 ## 上架清单
 

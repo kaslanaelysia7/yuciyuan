@@ -45,9 +45,21 @@ function winPath(p) {
   return m ? `${m[1].toUpperCase()}:\\${m[2].replace(/\//g, '\\')}` : p;
 }
 
+/* 签名配置的位置：显式 SIGNING_ENV 优先，否则按几个常见位置找 */
+function signingEnvPath() {
+  if (process.env.SIGNING_ENV) return process.env.SIGNING_ENV;
+  const home = process.env.HOME || process.env.USERPROFILE || '';
+  const cands = [
+    path.join(HERE, '.signing', 'signing.env'),
+    home && path.join(home, '.signing', 'signing.env'),
+    'D:/dafeiyu/.signing/signing.env',
+  ].filter(Boolean);
+  return cands.find((f) => fs.existsSync(f)) || cands[0];
+}
+
 function signingCfg() {
   const cfg = { ks: winPath(path.join(A, 'yueliao.keystore')), pass: '', alias: 'yueliao' };
-  const envPath = process.env.SIGNING_ENV || 'D:/dafeiyu/.signing/signing.env';
+  const envPath = signingEnvPath();
   if (fs.existsSync(envPath)) {
     for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
       const m = line.match(/^\s*(KS|KS_PASS|KS_ALIAS)\s*=\s*(.*)$/);
@@ -69,7 +81,9 @@ function keystoreFingerprint() {
   if (!fs.existsSync(cfg.ks)) {
     throw new Error(`找不到 keystore：${cfg.ks}（用 SIGNING_ENV 指向签名配置，或设 ZY_FP 直接给指纹）`);
   }
-  const jdk = process.env.JAVA_HOME || 'D:/dafeiyu/android-toolchain/jdk';
+  const jdk = process.env.JAVA_HOME
+    || process.env.ANDROID_TOOLCHAIN && path.join(process.env.ANDROID_TOOLCHAIN, 'jdk')
+    || 'D:/dafeiyu/android-toolchain/jdk';
   const exe = path.join(jdk, 'bin', process.platform === 'win32' ? 'keytool.exe' : 'keytool');
   const args = ['-list', '-v', '-keystore', cfg.ks, '-alias', cfg.alias];
   if (cfg.pass) args.splice(4, 0, '-storepass', cfg.pass);

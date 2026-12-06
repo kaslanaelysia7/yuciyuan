@@ -5,7 +5,7 @@
  *   · 这里只做渲染和交互；本地只留一个登录令牌
  */
 /* 版本号只在这里改一处：设置页右上角、反馈里带的版本都读它 */
-const APP_VER = 'v2.8.0';
+const APP_VER = 'v2.8.1';
 window.APP_VER = APP_VER;
 
 const $ = (s) => document.querySelector(s);
@@ -736,98 +736,35 @@ $('#csDelete').onclick = () => {
   renderCards(); renderAvaSettings(); paintChrome();
   toast(`已删除「${name}」`);
 };
-/* ================= 登录 ================= */
-async function doLogin(name, code) {
+/* ================= 选择身份 =================
+ *
+ * 这个页面只做一件事：问一个名字，然后打开。
+ * 「连电脑 / 邀请码」那套是早期手机连电脑调试用的，现在 App 自己就能说话，
+ * 那两行已经删掉；账号登录在旁边的「用邮箱登录 / 注册」里。
+ */
+async function doLogin(name) {
   if (!name) return toast('先给自己起个名字');
+  name = String(name).slice(0, 12);
 
-  /* Key 模式：没有服务器，也没有邀请码，只有这台手机 */
-  if (keyMode()) {
-    if (!cfg.key.trim()) { openModel(); toast('先填一个 API Key'); return; }
-    bootLocal(name);
-    toast(`欢迎，${name}`);
+  if (!keyMode()) {
+    /* 万一 cfg 还是老的 server 模式，落回 Key 模式而不是卡在没入口的页面上 */
+    cfg.mode = 'key';
+    saveCfg();
+  }
+  if (!cfg.key.trim()) {
+    openModel();
+    const h = $('#modelHint');
+    if (h) h.innerHTML = '先填一个 Key 才能说话。想白嫖就选<b>智谱 GLM-4-Flash</b>，注册就送、日常聊天够用。';
     return;
   }
-
-  if (!code) return toast('连电脑模式要填电脑上那台服务的邀请码');
-  const srv = $('#loginSrv');
-  if (srv && srv.value.trim()) {
-    runtimeServer = srv.value.trim().replace(/\/+$/, '');
-    safeSet(SERVER_KEY, runtimeServer);
-  }
-  if (location.protocol === 'file:' && !serverBase()) {
-    return toast('先填一下电脑地址，比如 http://192.168.1.5:3400');
-  }
-  try {
-    const data = await api('/api/login', { method: 'POST', body: { name, code } });
-    setToken(data.token);
-    me = data.user;
-    await boot();
-    toast(me.role === 'owner' ? '主人回来了' : `欢迎，${me.name}`);
-  } catch (error) {
-    toast(error.message || '进不去');
-  }
+  bootLocal(name);
+  toast(`欢迎，${name}`);
 }
 
-$('#loginUser').onclick = () => doLogin($('#loginName').value.trim(), $('#loginCode').value.trim());
-$('#loginOwner').onclick = () => {
-  const typed = $('#loginCode').value.trim();
-  const code = typed && typed.length >= 6 ? typed : (prompt('输入超管口令：') || '').trim();
-  if (!code) return;
-  const name = $('#loginName').value.trim() || '旅行者';
-  doLogin(name, code);
-};
-$('#loginCode').onkeydown = (e) => { if (e.key === 'Enter') $('#loginUser').click(); };
-$('#loginName').onkeydown = (e) => {
-  if (e.key !== 'Enter') return;
-  if (keyMode()) $('#loginUser').click();
-  else $('#loginCode').focus();
-};
+$('#loginUser').onclick = () => doLogin($('#loginName').value.trim());
+$('#loginName').onkeydown = (e) => { if (e.key === 'Enter') $('#loginUser').click(); };
 
-/* 单文件版（file:// 打开）才需要填电脑地址；从服务直接打开时这一行是藏起来的 */
-function setupServerField() {
-  if (location.protocol !== 'file:') return;
-  const row = $('#srvRow'), inp = $('#loginSrv');
-  if (!row || !inp) return;
-  row.hidden = false;
-  inp.value = safeGet(SERVER_KEY) || (typeof DEFAULT_SERVER === 'string' && DEFAULT_SERVER.startsWith('http') ? DEFAULT_SERVER : '');
-  inp.addEventListener('change', () => {
-    const v = inp.value.trim().replace(/\/+$/, '');
-    if (v) safeSet(SERVER_KEY, v);
-  });
 
-  /* 连不上时，别只丢一句「网络断了」——点一下这里，告诉你卡在哪一步 */
-  const probe = $('#srvProbe'), ptxt = $('#probeTxt');
-  if (!probe || !ptxt) return;
-  probe.hidden = false;
-
-  const say = (cls, text) => {
-    probe.className = 'probe' + (cls ? ' ' + cls : '');
-    ptxt.textContent = text;
-  };
-
-  probe.onclick = async () => {
-    const base = (inp.value.trim() || '').replace(/\/+$/, '');
-    if (!base) return say('bad', '地址是空的，先填一个，比如 http://192.168.1.5:3400');
-    say('', '正在连…');
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 8000);
-    const t0 = Date.now();
-    try {
-      const res = await fetch(base + '/api/state', { signal: ctl.signal, cache: 'no-store' });
-      const ms = Date.now() - t0;
-      clearTimeout(timer);
-      /* 401 也说明服务器活着——只是没带令牌 */
-      if (res.ok || res.status === 401) say('ok', `通了，${ms}ms。可以进入 ›`);
-      else say('bad', `连上了但服务器返回 ${res.status}，地址可能不对`);
-    } catch (error) {
-      clearTimeout(timer);
-      const ms = Date.now() - t0;
-      if (error?.name === 'AbortError') say('bad', `${Math.round(ms / 1000)} 秒没回应 —— 手机连不到这台电脑（不同 Wi-Fi？或校园网隔离）`);
-      else say('bad', `连不上 ${base} —— 电脑开着吗？防火墙放行了吗？`);
-    }
-  };
-}
-setupServerField();
 
 /* ================= 列表 ================= */
 function lastOf(charId) {
@@ -2359,27 +2296,15 @@ function paintModelUI() {
 }
 
 function paintLogin() {
-  const km = keyMode();
-  const local = km || IN_SHELL;   // 手机 App 里没有电脑可连，邀请码那一套不出现
-  const codeRow = $('#codeRow');
-  if (codeRow) codeRow.hidden = local;
-  const owner = $('#loginOwner');
-  if (owner) owner.hidden = local;
-  const srv = $('#srvRow');
-  if (srv) srv.hidden = local || location.protocol !== 'file:';
-
+  /* 文案要跟事实一致：不登录时数据确实只在这台手机上（而且是加密的），
+     登录之后才会传一份到云端 —— 那份也是客户端加密的，服务端解不开 */
   const foot = $('#loginFoot');
   if (foot) {
-    foot.innerHTML = local
-      ? '她的记忆和聊天都留在这台手机上。<br>不经过任何服务器，也不回传给别人。'
-      : '连电脑模式要用电脑上那台服务发的邀请码。<br>只想自己用？点下面「用我自己的 Key 进入」。';
+    foot.innerHTML = cloudClient()
+      ? '聊天和照片都存在这台手机上，用手机的密钥加密。<br>登录账号后会同步一份加密备份，服务端解不开。'
+      : '聊天和照片都存在这台手机上，用手机的密钥加密。<br>不上传，也不回传给别人。';
   }
-  const link = $('#loginKeyMode');
-  if (link) {
-    link.innerHTML = km ? '改回「连电脑」 ›' : '没有电脑？用我自己的 <b>Key</b> 进入 ›';
-  }
-  /* 这个名字页是「不登录也能用」那档，但它不是死路：
-     有云端账号的人得有地方回去登录 / 注册，否则退出后就再也登不进来了 */
+  /* 没配云端就别摆一个点了没用的入口 */
   const acct = $('#loginToAcct');
   if (acct) acct.hidden = !cloudClient() || !!cloudUser;
 }
@@ -2397,7 +2322,6 @@ function applyModeSwitch() {
 
 /* ---------- 面板事件 ---------- */
 $('#modelOpen').onclick = openModel;
-$('#loginKeyMode').onclick = openModel;
 $$('#modelSheet [data-close]').forEach((el) => { el.onclick = closeModel; });
 
 $$('#modelSheet [data-mode]').forEach((el) => {
@@ -2591,10 +2515,118 @@ async function newUnlock(password) {
   return { key, salt };
 }
 
+/* ================= 云端信封加密 =================
+ *
+ * 服务端只该知道两件事：这个账号存在、上次改动是什么时候。
+ * 聊天、昵称、头像、打卡、模型 Key 在离开这台手机之前就变成密文。
+ *
+ *   KEK         = PBKDF2-SHA256(登录密码, 每账号随机盐, 210000 次)
+ *   DEK         = 32 字节随机数，真正加密数据的是它
+ *   dek_wrapped = AES-GCM(KEK, DEK)     改密码只需重新包一次，历史数据不用重写
+ *   data        = AES-GCM(DEK, 快照)    服务端拿到的就是这坨，没有密钥
+ *
+ * DEK 会再套一层本机 Keystore 存在本地，所以重启后同步不必再输密码。
+ * 密码丢了 = 云端备份永久打不开；但本机数据还在，导出即可带走。
+ */
+const LDEK_KEY = 'yueliao.dek';
+const KDF_ITER = 210000;
+let pendingKdf = null;   // 新建的 {salt, iter, wrapped}，等下一次 push 一起写上行
+
+async function deriveKek(password, saltB64, iter) {
+  const base = await crypto.subtle.importKey('raw', _te.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: b642buf(saltB64), iterations: iter || KDF_ITER, hash: 'SHA-256' },
+    base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'],
+  );
+}
+
+/** 造一把新 DEK，同时用 KEK 把它包起来 */
+async function wrapDek(kek) {
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const dek = await crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+  const box = await encryptWith(kek, buf2b64(raw));
+  return { dek, box };
+}
+
+async function unwrapDek(kek, box) {
+  const rawB64 = await decryptWith(kek, box);
+  return crypto.subtle.importKey('raw', b642buf(rawB64), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+}
+
+/* 缓存的 DEK 会被 safeSet 用 Keystore 再包一层，落盘看是 ZY1: 开头。
+   必须按账号分仓：同一台手机换另一个账号登录时，不能拿上一个人的密钥去解。 */
+function dekKey() { return LDEK_KEY + '.' + (cloudUser?.id || 'anon'); }
+
+async function cacheDek(dek) {
+  try {
+    const raw = buf2b64(await crypto.subtle.exportKey('raw', dek));
+    safeSet(dekKey(), raw);
+  } catch { /* 拿不到就算了，下次登录再解 */ }
+}
+
+async function cachedDek() {
+  const raw = safeGet(dekKey());
+  if (!raw) return null;
+  try {
+    return await crypto.subtle.importKey('raw', b642buf(raw), { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+  } catch { return null; }
+}
+
+async function sealSnapshot(dek, snap) {
+  const box = await encryptWith(dek, JSON.stringify(snap));
+  return { v: 2, alg: 'A256GCM', iv: box.iv, ct: box.ct };
+}
+
+/* v1 是升级前留下的明文快照：照样读出来，下一次 push 就会变成密文 */
+async function openSnapshot(dek, data) {
+  if (!data) return null;
+  if (data.v === 2 && data.ct) {
+    if (!dek) return null;
+    try { return JSON.parse(await decryptWith(dek, data)); } catch { return null; }
+  }
+  return data;
+}
+
+/**
+ * 挑一把能解开云端数据的 DEK：
+ *   1) 本地缓存有 —— 直接用（重启、切前后台）
+ *   2) 云端有 dek_wrapped 且有密码 —— 解包并缓存（换设备登录）
+ *   3) 新账号 / 升级上来的老账号 —— 新建一把，下次 push 带上 kdf 信息
+ * 都不满足（只有会话、没密码、也没缓存）返回 null，这次就别碰云端。
+ */
+async function resolveDek(row, password) {
+  const hit = await cachedDek();
+  if (hit) return { dek: hit, fresh: false };
+
+  let wrapped = null;
+  if (row?.dek_wrapped) {
+    try { wrapped = JSON.parse(row.dek_wrapped); } catch { wrapped = null; }
+  }
+  if (wrapped && row?.kdf_salt && password) {
+    try {
+      const kek = await deriveKek(password, row.kdf_salt, row.kdf_iter);
+      const dek = await unwrapDek(kek, wrapped);
+      await cacheDek(dek);
+      return { dek, fresh: false };
+    } catch { /* 密码对不上或包坏了，交给下面新建 */ }
+  }
+
+  if (!password) return null;
+
+  const salt = buf2b64(crypto.getRandomValues(new Uint8Array(16)));
+  const kek = await deriveKek(password, salt);
+  const { dek, box } = await wrapDek(kek);
+  await cacheDek(dek);
+  pendingKdf = { salt, iter: KDF_ITER, wrapped: JSON.stringify(box) };
+  return { dek, fresh: true };
+}
+
 /* ---------- 快照：把本地那套东西塞进一行 ---------- */
 
 /* 云上那份现在有多少条消息。用来判断"谁更全"，避免空的一份把满的盖掉 */
 let cloudMsgs = 0;
+/* 云端内容读不出来时置真：这次会话不许上行，免得把仅存的一份覆盖掉 */
+let cloudNoPush = false;
 function snapMsgs(snap) {
   const chats = snap?.chats || {};
   let n = 0;
@@ -2630,8 +2662,13 @@ async function pushAccount(force) {
   const c = cloudClient();
   const uid = cloudUser?.id;
   if (!c || !uid || syncing) return;
+  if (cloudNoPush) { console.warn('[cloud] 云端内容读不出来，这次不上行'); return; }
   syncing = true;
   try {
+    /* 没有 DEK 就绝不写：宁可这次不同步，也不能把明文推到云上 */
+    const dek = await cachedDek();
+    if (!dek) { console.warn('[cloud] 没有数据密钥，跳过这次同步'); return; }
+
     const snap = accountSnapshot();
     const mine = snapMsgs(snap);
     /* 本机是空的、云上有内容 —— 绝不能拿空的那份去盖满的。
@@ -2645,10 +2682,16 @@ async function pushAccount(force) {
       snap.keyEnc = { ...(await encryptWith(unlock.key, cfg.key.trim())), salt: unlock.salt };
     }
     const payload = {
-      nickname: me?.name || (cloudUser.email || '').split('@')[0] || null,
-      data: snap,
+      data: await sealSnapshot(dek, snap),
+      nickname: null,        // 昵称已经在密文里了，明文列不再写
       updated_at: new Date().toISOString(),
     };
+    /* 刚建的 DEK：盐和包一起上行，换设备才解得开 */
+    if (pendingKdf) {
+      payload.kdf_salt = pendingKdf.salt;
+      payload.kdf_iter = pendingKdf.iter;
+      payload.dek_wrapped = pendingKdf.wrapped;
+    }
     let res = await c.database.from('yueliao_profile').update(payload).eq('owner_id', uid).select();
     if (!res.error && (!res.data || !res.data.length)) {
       res = await c.database.from('yueliao_profile').insert(payload).select();
@@ -2657,6 +2700,7 @@ async function pushAccount(force) {
       }
     }
     if (res.error) throw res.error;
+    pendingKdf = null;
     cloudMsgs = mine;
     safeSet(LSNAP_KEY, String(Date.now()));
   } catch (error) {
@@ -2678,19 +2722,45 @@ async function pullAccount() {
   if (!c || !cloudUser) return null;
   /* 必须按账号过滤：不筛的话 RLS 一旦松一点就会把别人的那份拉过来 */
   const { data, error } = await c.database.from('yueliao_profile')
-    .select('owner_id, nickname, data, updated_at')
+    .select('owner_id, data, kdf_salt, kdf_iter, dek_wrapped, updated_at')
     .eq('owner_id', cloudUser.id)
     .limit(1);
   if (error) throw error;
-  const row = (data && data[0]) || null;
-  cloudMsgs = snapMsgs(row?.data);
-  return row;
+  return (data && data[0]) || null;
 }
 
-/* 把云端那份铺回本机；row 为空表示第一次登录，保留本机现有数据 */
-async function applyAccount(row, password) {
-  if (!row || !row.data) return false;
-  const snap = row.data;
+/* 升级上来的老装机：会话还在、但没有密钥缓存，云备份暂时锁着。
+   本机数据照常用，去账号页重新输一次密码就能接上——不弹窗、不拦路。 */
+let lockedHinted = false;
+function lockedHintOnce() {
+  if (lockedHinted) return;
+  lockedHinted = true;
+  setTimeout(() => toast('云备份要重新登录一次才能接上，本机记录都在'), 1500);
+}
+
+/**
+ * 拉云端那份并解开。返回 { row, snap, dek }。
+ * 三种「读不出内容」的情况都要挡住，因为 push 会覆盖：
+ *   locked —— 只有会话、没有密码也没有缓存密钥
+ *   broken —— 云上明明有信封却解不开（密码对不上 / 备份坏了）
+ */
+async function loadCloud(password) {
+  const row = await pullAccount();
+  const got = await resolveDek(row, password);
+  if (!got) {
+    cloudNoPush = true;
+    return { row, snap: null, dek: null, locked: true };
+  }
+  const snap = row ? await openSnapshot(got.dek, row.data) : null;
+  const broken = !!row && !!row.dek_wrapped && !snap;
+  cloudNoPush = broken;
+  cloudMsgs = snap ? snapMsgs(snap) : 0;
+  return { row, snap, dek: got.dek, fresh: got.fresh, broken };
+}
+
+/* 把云端那份铺回本机；snap 为空表示第一次登录，保留本机现有数据 */
+async function applyAccount(snap, password) {
+  if (!snap) return false;
 
   const cloudN = snapMsgs(snap);
   const localN = localMsgs();
@@ -2760,12 +2830,12 @@ function accHint(text, kind) {
   el.style.textAlign = 'center';
 }
 
-function enterCloud(user, row, password) {
+function enterCloud(user, snap, row) {
   cloudUser = user;
   safeSet(LACC_KEY, JSON.stringify({ id: user.id, email: user.email || '' }));
   window.Feedback?.refreshAdmin(true);
-  /* 名字优先用云上那份名片里的名字：nickname 那一列可能是很早以前写进去的旧值 */
-  const name = row?.data?.me?.name || me?.name || row?.nickname || (user.email || '').split('@')[0] || '我';
+  /* 名字优先用云上那份名片里的名字（现在它在密文里，不在明文列） */
+  const name = snap?.me?.name || me?.name || (user.email || '').split('@')[0] || '我';
   bootLocal(name);
   if (!row) pushAccount();   // 新账号：把本机这份推上去
 }
@@ -2775,12 +2845,20 @@ async function cloudLogin(email, password) {
   if (!c) throw new Error('账号服务没加载成功，检查一下网络');
   const { data, error } = await c.auth.signInWithPassword({ email, password });
   if (error) throw new Error(authMsg(error));
-  const row = await pullAccount().catch(() => null);
-  await applyAccount(row, password);
-  if (!(row?.data?.keyEnc) && password) {
+  /* 先认人再取密钥：DEK 是按账号分仓的 */
+  cloudUser = data.user;
+  cloudNoPush = false;
+  cloudMsgs = 0;
+  let cloud = { row: null, snap: null };
+  try { cloud = await loadCloud(password); } catch { /* 断网也让她先开门 */ }
+  if (cloud.broken) {
+    toast('云端那份打不开，可能是密码改过。本机数据没动，先暂停上传');
+  }
+  await applyAccount(cloud.snap, password);
+  if (!(cloud.snap?.keyEnc) && password) {
     try { await newUnlock(password); } catch { /* 忽略 */ }
   }
-  enterCloud(data.user, row, password);
+  enterCloud(data.user, cloud.snap, cloud.row);
 }
 
 async function sendRegCode(email) {
@@ -2810,7 +2888,10 @@ async function cloudRegister(email, code, password) {
   /* 新账号：先把本机这份留在原地，登录后再推上去 */
   cloudUser = user;
   safeSet(LACC_KEY, JSON.stringify({ id: user.id, email: user.email || email }));
-  await applyAccount(null, password);
+  cloudNoPush = false;
+  cloudMsgs = 0;
+  /* 新账号要有自己的 DEK；这个账号之前在这台手机上留过就用回那一把 */
+  await resolveDek(null, password).catch(() => null);
   /* 用密码包一份新的 Key，之后换设备才能解开 */
   try { await newUnlock(password); } catch { /* 忽略 */ }
   bootLocal(me?.name || email.split('@')[0]);
@@ -3004,12 +3085,14 @@ async function tryCloudBoot() {
     if (!data || !data.user) return false;
     cloudUser = data.user;
     window.Feedback?.refreshAdmin(true);
-    let row = null;
-    try { row = await pullAccount(); } catch { /* 断网也让她先开门 */ }
-    await applyAccount(row, null).catch(() => {});
-    const name = row?.data?.me?.name || me?.name || row?.nickname || (data.user.email || '').split('@')[0] || '我';
+    let cloud = { row: null, snap: null };
+    try { cloud = await loadCloud(null); } catch { /* 断网也让她先开门 */ }
+    await applyAccount(cloud.snap, null).catch(() => {});
+    const name = cloud.snap?.me?.name || me?.name || (data.user.email || '').split('@')[0] || '我';
     bootLocal(name);
-    if (!row) pushAccount();
+    /* 没有缓存密钥（升级上来的老装机）：云备份暂时锁着，本机照常用 */
+    if (cloud.locked) lockedHintOnce();
+    if (!cloud.row) pushAccount();
     return true;
   } catch {
     return false;
@@ -3024,8 +3107,8 @@ $$('[data-acctab]').forEach((el) => {
     $('#accLogin').hidden = tab !== 'login';
     $('#accReg').hidden = tab !== 'reg';
     accHint(tab === 'reg'
-      ? '注册要收一封验证码邮件，填完就能登录。'
-      : '账号存在云上：聊天、人设、头像都跟着账号走。');
+      ? '填邮箱收个验证码，设个密码就成。密码也用来加密云端备份。'
+      : '密码既是登录凭据，也是解开云端备份的钥匙。');
   };
 });
 

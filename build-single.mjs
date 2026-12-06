@@ -41,12 +41,17 @@ js = js.replace(/const DEFAULT_SERVER = '[^']*';/, () => `const DEFAULT_SERVER =
 /* 5. 视频地址交给 JS 拼，静态 src 留空，免得 file:// 下先报一次 404 */
 html = html.replace(/\s+src="pet-idle\.webm"/, '');
 
-/* 6. 人设也要跟着走：Key 模式不连电脑，人设必须内嵌 */
-const personas = read('personas.js');
-if (!html.includes('<script src="personas.js"></script>')) {
-  throw new Error('没找到 <script src="personas.js">，先跑一次 node gen-personas.mjs');
+/* 6. 人设也要跟着走：Key 模式不连电脑，人设必须内嵌。
+   personas.local.js 是作者本机的私有角色卡（不进 git），有就追加在后面覆盖同名的。 */
+let personaCode = read('personas.js');
+const personaLocal = path.join(DIR, 'personas.local.js');
+if (fs.existsSync(personaLocal)) {
+  personaCode += '\n' + fs.readFileSync(personaLocal, 'utf8');
 }
-html = html.replace('<script src="personas.js"></script>', () => `<script>\n${personas}\n</script>`);
+if (!html.includes('<script src="personas.js"></script>')) {
+  throw new Error('没找到 <script src="personas.js">，页面结构可能改过了');
+}
+html = html.replace('<script src="personas.js"></script>', () => `<script>\n${personaCode}\n</script>`);
 
 /* 6.4 云配置：公开模板 + 可选私有覆盖。都没有就内联一个空对象，账号功能自动关闭 */
 const cloudParts = [];
