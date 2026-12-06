@@ -53,7 +53,7 @@
     } catch {
       admin = false;
     }
-    try { localStorage.setItem(AKEY, admin ? '1' : ''); } catch { }
+    try { safeSet(AKEY, admin ? '1' : ''); } catch { }
     paint();
     /* 身份变了，右上角版本号旁边要挂上「主人」 */
     if (typeof paintChrome === 'function') { try { paintChrome(); } catch { } }

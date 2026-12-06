@@ -34,8 +34,8 @@ echo "[3/7] 链接资源 + 打包 assets"
   --java "$B/gen" \
   --min-sdk-version 23 \
   --target-sdk-version 34 \
-  --version-code 14 \
-  --version-name 2.7.1 \
+  --version-code 15 \
+  --version-name 2.8.0 \
   --auto-add-overlay
 
 echo "[4/7] 编译 Java"

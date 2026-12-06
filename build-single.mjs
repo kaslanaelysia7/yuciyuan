@@ -109,6 +109,13 @@ if (apkMode) {
   for (const f of ['pet-idle.webm', 'pet-happy.webm']) {
     fs.copyFileSync(path.join(DIR, f), path.join(assetsDir, f));
   }
+  /* 许可文本随包走：Apache-2.0 要求分发时附带，关于页里也能直接看 */
+  if (fs.existsSync(path.join(DIR, 'LICENSE'))) {
+    fs.copyFileSync(path.join(DIR, 'LICENSE'), path.join(assetsDir, 'LICENSE.txt'));
+  }
+  if (fs.existsSync(path.join(DIR, 'NOTICE'))) {
+    fs.copyFileSync(path.join(DIR, 'NOTICE'), path.join(assetsDir, 'NOTICE.txt'));
+  }
   const size = (fs.statSync(out).size / 1024).toFixed(0);
   console.log(`已生成 APK 资源: ${out}`);
   console.log(`大小: ${size} KB，默认模式: Key（独立运行）`);

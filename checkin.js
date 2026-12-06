@@ -24,23 +24,23 @@
   /* ---------------- 存 ---------------- */
   function checkins() {
     try {
-      const a = JSON.parse(localStorage.getItem(CK_KEY) || '[]');
+      const a = JSON.parse(safeGet(CK_KEY) || '[]');
       return Array.isArray(a) ? a : [];
     } catch { return []; }
   }
   function saveCheckins(list) {
-    try { localStorage.setItem(CK_KEY, JSON.stringify(list.slice(0, CK_MAX))); } catch { }
+    try { safeSet(CK_KEY, JSON.stringify(list.slice(0, CK_MAX))); } catch { }
     if (typeof scheduleSync === 'function') scheduleSync();
   }
   function mapCfg() {
     try {
-      const o = JSON.parse(localStorage.getItem(MAP_KEY) || '{}');
+      const o = JSON.parse(safeGet(MAP_KEY) || '{}');
       return { key: (o && o.key) || '', sec: (o && o.sec) || '' };
     } catch { return { key: '', sec: '' }; }
   }
   function saveMapCfg(patch) {
     const next = Object.assign(mapCfg(), patch || {});
-    try { localStorage.setItem(MAP_KEY, JSON.stringify(next)); } catch { }
+    try { safeSet(MAP_KEY, JSON.stringify(next)); } catch { }
     if (typeof scheduleSync === 'function') scheduleSync();
   }
 
@@ -73,9 +73,91 @@
       tx.onerror = () => reject(tx.error);
     }));
   }
-  const putPhoto = (id, blob) => idb('put', id, blob);
-  const getPhoto = (id) => idb('get', id).catch(() => null);
+  /* ---------------- 原图：落库前加密 ----------------
+   * IndexedDB 和 localStorage 一样躺在 App 私有目录，root / 取证都能整份拖走。
+   * 这里用一把 AES-GCM 密钥把照片加密后再写库：密文带 ZYB1 头，取出来才还原。
+   * 密钥的 raw 值存在 localStorage 里 —— 那边已经被 Keystore 加密过，等于套了两层。
+   */
+  const PHOTO_K = 'zy.photo.k';
+  const PHOTO_MAGIC = [0x5A, 0x59, 0x42, 0x31];   // "ZYB1"
+  let photoKeyP = null;
+
+  function toB64(buf) {
+    const u = new Uint8Array(buf);
+    let s = '';
+    for (let i = 0; i < u.length; i += 8192) {
+      s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+    }
+    return btoa(s);
+  }
+  function fromB64(str) {
+    const bin = atob(str);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+  function blobBuf(blob) {
+    if (blob.arrayBuffer) return blob.arrayBuffer();
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = () => rej(fr.error);
+      fr.readAsArrayBuffer(blob);
+    });
+  }
+  function photoKey() {
+    if (photoKeyP) return photoKeyP;
+    photoKeyP = (async () => {
+      if (!window.crypto || !crypto.subtle) return null;
+      const saved = safeGet(PHOTO_K);
+      if (saved) {
+        return crypto.subtle.importKey('raw', fromB64(saved), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+      }
+      const k = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+      safeSet(PHOTO_K, toB64(await crypto.subtle.exportKey('raw', k)));
+      return k;
+    })().catch(() => null);
+    return photoKeyP;
+  }
+
+  const putRaw = (id, blob) => idb('put', id, blob);
+  const getRaw = (id) => idb('get', id).catch(() => null);
   const delPhoto = (id) => idb('del', id).catch(() => null);
+
+  async function putPhoto(id, blob) {
+    const k = await photoKey();
+    if (!k || !blob) return putRaw(id, blob);
+    try {
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k, await blobBuf(blob));
+      const out = new Uint8Array(4 + 12 + ct.byteLength);
+      out.set(PHOTO_MAGIC, 0);
+      out.set(iv, 4);
+      out.set(new Uint8Array(ct), 16);
+      return putRaw(id, new Blob([out], { type: 'application/octet-stream' }));
+    } catch {
+      /* 加密失败就照旧存明文：照片不能因为加密坏了就丢 */
+      return putRaw(id, blob);
+    }
+  }
+
+  async function getPhoto(id) {
+    const rec = await getRaw(id);
+    if (!rec) return null;
+    const isSealed = rec.size > 16 && rec.type === 'application/octet-stream';
+    if (!isSealed) return rec;                 // 老版本留下的明文照片，直接能看
+    const k = await photoKey();
+    if (!k) return null;                       // 换了签名重装：旧照片解不开
+    try {
+      const buf = new Uint8Array(await blobBuf(rec));
+      if (buf[0] !== PHOTO_MAGIC[0] || buf[3] !== PHOTO_MAGIC[3]) return rec;
+      const iv = buf.slice(4, 16);
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, k, buf.slice(16));
+      return new Blob([pt], { type: 'image/jpeg' });
+    } catch {
+      return null;
+    }
+  }
 
   /* ---------------- 时间 ---------------- */
   function p2(n) { return String(n).padStart(2, '0'); }
@@ -366,7 +448,7 @@
 
   /* ---------------- 编辑弹层 ---------------- */
   function currentChar() {
-    const saved = localStorage.getItem(CK_CHAR) || '';
+    const saved = safeGet(CK_CHAR) || '';
     if (saved && CHARS[saved]) return saved;
     return Object.keys(CHARS)[0] || '';
   }
@@ -386,7 +468,7 @@
     $$('#ckChars [data-ck-char]').forEach((el) => {
       el.onclick = () => {
         if (draft) draft.charId = el.dataset.ckChar;
-        try { localStorage.setItem(CK_CHAR, el.dataset.ckChar); } catch { }
+        try { safeSet(CK_CHAR, el.dataset.ckChar); } catch { }
         charChips();
       };
     });

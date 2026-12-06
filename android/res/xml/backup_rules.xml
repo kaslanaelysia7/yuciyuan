@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 11 及以下：什么都不备份。
+
+  聊天记录是用 Keystore 里的设备密钥加密的，而 Keystore 不随备份走。
+  备份出去只会得到一堆解不开的密文 —— 恢复到新手机反而让人以为数据「坏了」。
+  要带走数据，用 App 里的「导出我的数据」。
+-->
+<full-backup-content>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+</full-backup-content>

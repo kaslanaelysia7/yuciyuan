@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  默认禁止明文 HTTP：模型接口、账号服务、地图都必须是 HTTPS。
+  只对本机回环地址开口子 —— 有些人会在自己电脑上跑一个模型代理，
+  那条链路走 http://127.0.0.1，不出设备，不该被拦。
+
+  真要连局域网里的电脑，请自己在这里加一条 domain，
+  不要图省事把 base-config 改成 cleartextTrafficPermitted="true"。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

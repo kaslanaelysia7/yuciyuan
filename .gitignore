@@ -3,6 +3,8 @@ android/build/
 android/assets/www/index.html
 android/assets/www/index.html.enc
 android/assets/www/*.webm
+android/assets/www/LICENSE.txt
+android/assets/www/NOTICE.txt
 鱼次元.apk
 鱼次元.apk.idsig
 鱼次元-手机版.html

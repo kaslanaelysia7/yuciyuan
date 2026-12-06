@@ -5,23 +5,75 @@
  *   · 这里只做渲染和交互；本地只留一个登录令牌
  */
 /* 版本号只在这里改一处：设置页右上角、反馈里带的版本都读它 */
-const APP_VER = 'v2.7.1';
+const APP_VER = 'v2.8.0';
 window.APP_VER = APP_VER;
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
 
+/* ================= 本地存储 =================
+ *
+ * 落盘的永远是密文。值的加解密交给壳里的 Android Keystore：
+ * 密钥是设备安全区里一把不可导出的 AES-256，文件拷走也只有 base64。
+ * 键名不加密（要能按名字读），内容加密。
+ *
+ * 网页版没有壳、拿不到 Keystore，自动退回明文——浏览器里本来也没有更强的手段，
+ * 而且网页版本就不在「上架合规」的范围内。
+ *
+ * 老数据是明文：第一次读到就顺手补一份密文回去，不需要单独的迁移步骤。
+ */
+const ZY_ENC = 'ZY1:';
+const zyCache = new Map();
+
+function zySeal(plain) {
+  try { return window.ZyStore ? String(window.ZyStore.seal(plain) || '') : ''; } catch { return ''; }
+}
+function zyUnseal(b64) {
+  try { return window.ZyStore ? window.ZyStore.unseal(b64) : null; } catch { return null; }
+}
+
 /* 有些手机浏览器打开本地文件时会禁用 localStorage，直接用它会让整个脚本报错中断。
    所以统一包一层：读不到就当没有，写不进就算了。 */
 function safeGet(key) {
-  try { return localStorage.getItem(key) || ''; } catch { return ''; }
+  let raw;
+  try { raw = localStorage.getItem(key); } catch { return ''; }
+  if (raw == null || raw === '') return '';
+  if (raw.startsWith(ZY_ENC)) {
+    if (zyCache.has(key)) return zyCache.get(key);
+    const plain = zyUnseal(raw.slice(ZY_ENC.length));
+    /* 解不开 = 这把密钥不在本机（换签名重装 / 从备份恢复）。当作没有这份数据，
+       别把密文当明文丢给上层渲染。 */
+    if (plain == null) return '';
+    zyCache.set(key, plain);
+    return plain;
+  }
+  /* 明文（老版本留下的，或网页版）：先读出来用，能加密就补一份回去 */
+  if (window.ZyStore) {
+    const enc = zySeal(raw);
+    if (enc) { try { localStorage.setItem(key, ZY_ENC + enc); } catch { /* 配额满了就先留着明文 */ } }
+  }
+  zyCache.set(key, raw);
+  return raw;
 }
 function safeSet(key, value) {
-  try { localStorage.setItem(key, value); return true; } catch { return false; }
+  const v = value == null ? '' : String(value);
+  zyCache.set(key, v);
+  if (window.ZyStore) {
+    const enc = zySeal(v);
+    if (enc) {
+      try { localStorage.setItem(key, ZY_ENC + enc); return true; } catch { /* 配额不够，走下面的明文兜底 */ }
+    }
+  }
+  /* 加密不可用或密文塞不进配额：宁可明文，也不丢用户的记录。
+     明文至少还能读回来；写失败就真的没了。 */
+  try { localStorage.setItem(key, v); return true; } catch { return false; }
 }
 function safeDel(key) {
+  zyCache.delete(key);
   try { localStorage.removeItem(key); } catch { /* 忽略 */ }
 }
+/* 其他脚本（打卡、反馈）也要走同一套，别各自摸 localStorage */
+window.ZYS = { get: safeGet, set: safeSet, del: safeDel };
 
 /* ================= 角色 ================= */
 /* 默认只放一位伙伴（小鲸鱼）；其余伙伴由用户自己加，名字/标签/人设都存在这台手机上 */
@@ -176,6 +228,7 @@ const convs = {};           // charId -> 消息数组
 const loaded = {};          // charId -> 是否已拉过历史
 const typingOf = {};        // charId -> 对方是否正在输入
 let current = 'luo', playing = null, manageMode = false, pickTarget = null;
+let prefsWarned = false;
 let es = null;
 let prefsTimer = null;
 
@@ -306,7 +359,12 @@ function savePrefs() {
   if (prefsTimer) clearTimeout(prefsTimer);
   /* Key 模式没有服务器，头像/背景/表情直接落在这台手机上 */
   if (keyMode()) {
-    safeSet(LPREF_KEY, JSON.stringify({ avatars: state.avatars, bg: state.bg, stickers: state.stickers }));
+    const ok = safeSet(LPREF_KEY, JSON.stringify({ avatars: state.avatars, bg: state.bg, stickers: state.stickers }));
+    /* 写不进去 = 配额满了。以前这里静默失败，用户会以为换好了，重启后却回到旧样子 */
+    if (!ok && !prefsWarned) {
+      prefsWarned = true;
+      toast('这台手机的存储满了，先去删几个表情或换张小一点的背景');
+    }
     scheduleSync();
     return;
   }
@@ -407,11 +465,14 @@ function paintChrome() {
     ${(!cloudUser && typeof cloudClient === 'function' && cloudClient())
       ? `<div class="item tap" id="acctLoginRow"><span class="k">登录 / 注册账号<em>登进去，换手机她也还在</em></span><span class="v">›</span></div>`
       : ''}
-    <div class="item tap" id="logoutBtn"><span class="k danger">${cloudUser ? '退出账号' : '退出登录'}</span><span class="v">›</span></div>`;
+    <div class="item tap" id="logoutBtn"><span class="k danger">${cloudUser ? '退出账号' : '退出登录'}</span><span class="v">›</span></div>
+    ${cloudUser ? `<div class="item tap" id="acctDelete"><span class="k danger">注销账号<em>删掉云上那份，并把本机清空</em></span><span class="v">›</span></div>` : ''}`;
   const acctMe = $('#acctMeRow');
   if (acctMe) acctMe.onclick = openMeSheet;
   const acctLogin = $('#acctLoginRow');
   if (acctLogin) acctLogin.onclick = () => { go('account'); accHint(''); };
+  const acctDelete = $('#acctDelete');
+  if (acctDelete) acctDelete.onclick = deleteAccount;
   $('#logoutBtn').onclick = async () => {
     if (cloudUser) {
       if (!confirm('退出后要重新登录才能拿回聊天记录。确定？')) return;
@@ -828,7 +889,8 @@ function waveBars(n) {
   return out;
 }
 function stickerBlock(kind, v, label) {
-  const inner = kind === 'img' ? `<img src="${assetUrl(v)}" alt="">` : v;
+  /* src 来自用户添加的表情或导入的备份，必须转义后再进属性 */
+  const inner = kind === 'img' ? `<img src="${escapeHtml(assetUrl(v))}" alt="">` : escapeHtml(v);
   return `<div class="sticker"><div class="ph">${inner}</div>${label ? `<small>${escapeHtml(label)}</small>` : ''}</div>`;
 }
 
@@ -841,7 +903,7 @@ function bubbleOf(m) {
   }
   if (m.type === 'voice') {
     const dur = m.extra?.dur || '0:05';
-    return `<div class="row">${mini()}<div class="bubble voice" data-voice data-src="${m.extra?.src || ''}"><div class="play"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></div><div class="wave">${waveBars()}</div><span class="vtime">${dur}</span></div></div>`;
+    return `<div class="row">${mini()}<div class="bubble voice" data-voice data-src="${escapeHtml(m.extra?.src || '')}"><div class="play"><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg></div><div class="wave">${waveBars()}</div><span class="vtime">${dur}</span></div></div>`;
   }
   if (m.from === 'me') return `<div class="row me">${mine()}<div class="bubble">${fmt(m.text)}</div></div>`;
   return `<div class="row">${mini()}<div class="bubble${m.bday ? ' bday' : ''}">${fmt(m.text)}</div></div>`;
@@ -1182,6 +1244,11 @@ $('#filePick').onchange = async (e) => {
       if (editingChar === id) $('#csAva').innerHTML = avaInner(id);
       toast('头像已更换');
     } else if (pickTarget === 'sticker') {
+      /* 表情是 base64 存在 localStorage 里的，数量不封顶迟早把配额撑爆 */
+      if (state.stickers.length >= 40) {
+        pickTarget = null;
+        return toast('表情最多 40 个，先删几个再添');
+      }
       const data = await compress(file, 300, 0.86, true);
       const url = await uploadImage(data, 'sticker');
       state.stickers.push({ kind: 'img', v: url });
@@ -1684,6 +1751,49 @@ function openBdaySheet() {
 function closeBdaySheet() { $('#bdaySheet')?.classList.remove('on'); }
 
 $('#bdayRow').onclick = openBdaySheet;
+
+/* ---------- 数据：导出 / 导入 / 清空 ---------- */
+$('#dataExport').onclick = exportData;
+if (window.YueliaoShell && window.YueliaoShell.importText) {
+  const imp = $('#dataImport');
+  if (imp) imp.hidden = false;
+}
+$('#dataImport').onclick = importData;
+$('#dataWipe').onclick = () => {
+  if (!confirm('清空这台手机上的聊天、伙伴、打卡和设置？\n云上的账号数据不受影响。')) return;
+  wipeLocalData();
+  toast('已清空，正在刷新');
+  setTimeout(() => location.reload(), 700);
+};
+
+/* ---------- 关于 / 隐私政策 / 许可 ---------- */
+function openPrivacySheet() { $('#privacySheet')?.classList.add('on'); }
+function bindClose(id) {
+  const box = $('#' + id);
+  if (!box) return;
+  box.querySelectorAll('[data-close]').forEach((el) => {
+    el.onclick = () => box.classList.remove('on');
+  });
+}
+['aboutSheet', 'licenseSheet', 'privacySheet'].forEach(bindClose);
+
+$('#privacyRow').onclick = openPrivacySheet;
+$('#aboutPrivacy').onclick = openPrivacySheet;
+$('#aboutVer').textContent = APP_VER + ' ›';
+$('#aboutVer2').textContent = APP_VER;
+$('#aboutRow').onclick = () => $('#aboutSheet')?.classList.add('on');
+$('#aboutLicense').onclick = async () => {
+  $('#licenseSheet')?.classList.add('on');
+  const box = $('#licenseText');
+  if (!box || box.dataset.done) return;
+  try {
+    const r = await fetch('LICENSE.txt');
+    box.textContent = r.ok ? await r.text() : '许可文本没有打进这个包，见源码仓库的 LICENSE。';
+    box.dataset.done = '1';
+  } catch {
+    box.textContent = '读不到许可文本，见源码仓库的 LICENSE。';
+  }
+};
 $('#bdM').onchange = () => bdayFillDays();
 $('#bdaySheet .mask').onclick = closeBdaySheet;
 $('#bdayClear').onclick = () => {
@@ -2707,6 +2817,172 @@ async function cloudRegister(email, code, password) {
   pushAccount();
 }
 
+/* ================= 备份 / 导出 / 注销 =================
+ *
+ * 本地加密把数据绑在这台设备上：卸载、换签名重装、换手机都解不开。
+ * 所以必须有一条「把人带走」的路 —— 加密不能变成数据的人质。
+ * 备份是明文 JSON，由用户自己保管；刻意不带模型 Key（Key 换设备重填一次就好）。
+ */
+function backupObject() {
+  const snap = accountSnapshot();
+  return {
+    app: 'yuciyuan',
+    name: '鱼次元',
+    ver: APP_VER,
+    at: new Date().toISOString(),
+    me: localIdentity(),
+    birthday: typeof bdayOf === 'function' ? bdayOf() : '',
+    chars: charPrefs(),
+    chats: snap.chats,
+    checkins: snap.checkins,
+    map: snap.map,
+    bg: snap.bg,
+    avatars: snap.avatars,
+    stickers: snap.stickers,
+  };
+}
+
+function backupFileName() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `yuciyuan-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.json`;
+}
+
+function exportData() {
+  let text;
+  try { text = JSON.stringify(backupObject(), null, 1); }
+  catch (e) { return toast('打包失败：' + (e.message || e)); }
+  if (window.YueliaoShell?.exportText) {
+    toast('选个位置存下来');
+    window.YueliaoShell.exportText(backupFileName(), text);
+    return;
+  }
+  /* 网页版：直接下载 */
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = backupFileName();
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('备份已下载');
+  } catch {
+    toast('这个浏览器不让下载，换手机 App 里导出');
+  }
+}
+window.__ylExport = (ok, msg) => {
+  toast(ok ? '备份已保存' : `没存成：${msg || '未知原因'}`);
+};
+
+function importData() {
+  if (window.YueliaoShell?.importText) { window.YueliaoShell.importText(); return; }
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'application/json,.json';
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => applyBackupText(String(fr.result || ''));
+    fr.readAsText(f);
+  };
+  inp.click();
+}
+window.__ylImport = (ok, text) => {
+  if (!ok) return toast('没读到：' + (text || '未知原因'));
+  applyBackupText(text);
+};
+
+/* 备份是外来文件：只认已知字段和类型，别让它往 DOM 里塞奇怪的东西。
+   正常导出的数据和这里一一对应；不认识的一律丢掉。 */
+function sanitizeMsgs(list) {
+  if (!Array.isArray(list)) return [];
+  const clip = (v, n) => String(v == null ? '' : v).slice(0, n);
+  return list.slice(-800).map((m) => {
+    if (!m || typeof m !== 'object') return null;
+    const type = ['text', 'sticker', 'voice'].includes(m.type) ? m.type : 'text';
+    const out = {
+      id: typeof m.id === 'string' ? clip(m.id, 64) : `m${Math.random().toString(36).slice(2)}`,
+      from: m.from === 'me' ? 'me' : 'her',
+      ts: Number(m.ts) || Date.now(),
+      type,
+      text: clip(m.text, 8000),
+    };
+    if (m.bday) out.bday = true;
+    if (type === 'sticker' && m.extra) {
+      out.extra = { kind: m.extra.kind === 'img' ? 'img' : 'emoji', v: clip(m.extra.v, 2000000) };
+    }
+    if (type === 'voice' && m.extra) {
+      out.extra = { dur: clip(m.extra.dur || '0:05', 8), src: clip(m.extra.src, 2000000) };
+    }
+    return out;
+  }).filter(Boolean);
+}
+
+function applyBackupText(text) {
+  let obj;
+  try { obj = JSON.parse(text); } catch { return toast('这个文件不是备份'); }
+  if (!obj || obj.app !== 'yuciyuan' || !obj.chats) return toast('这个文件不是鱼次元的备份');
+  const n = Object.keys(obj.chats).reduce((a, k) => a + (Array.isArray(obj.chats[k]) ? obj.chats[k].length : 0), 0);
+  if (!confirm(`要把备份里的 ${n} 条记录搬回来吗？\n本机同一位伙伴的记录会被覆盖。`)) return;
+  try {
+    if (obj.chars && typeof obj.chars === 'object') saveCharPrefs(obj.chars);
+    Object.keys(obj.chats).forEach((id) => {
+      if (!/^[a-z0-9_-]{1,32}$/i.test(id)) return;      // 伙伴 id 只可能是这几种字符
+      const list = sanitizeMsgs(obj.chats[id]);
+      if (list.length) saveLconv(id, list);
+    });
+    if (obj.me && typeof obj.me === 'object') {
+      const me0 = {
+        name: String(obj.me.name || '').slice(0, 40),
+        avatar: typeof obj.me.avatar === 'string' ? obj.me.avatar.slice(0, 2000000) : '',
+        birthday: typeof obj.me.birthday === 'string' ? obj.me.birthday.slice(0, 10) : '',
+      };
+      safeSet(LME_KEY, JSON.stringify(me0));
+    }
+    if (obj.checkins && window.Checkin) window.Checkin.applySnap(obj.checkins, obj.map);
+    toast('搬回来了，正在刷新');
+    setTimeout(() => location.reload(), 900);
+  } catch (e) {
+    toast('导入失败：' + (e.message || e));
+  }
+}
+
+/* 清本机：只动自己的键，别把同源下别人的东西一起端了 */
+function wipeLocalData() {
+  const ks = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.indexOf('yueliao.') === 0 || k.indexOf('zy.') === 0)) ks.push(k);
+    }
+  } catch { /* 忽略 */ }
+  ks.forEach((k) => safeDel(k));
+  try { indexedDB.deleteDatabase('yueliao-photos'); } catch { /* 忽略 */ }
+}
+
+/* 注销：先删云上那一行（RLS 只允许删自己的），再清本机。
+   邮箱本身在账号服务里，客户端没有删除权限 —— 隐私政策里写明了联系作者处理。 */
+async function deleteAccount() {
+  if (!cloudUser) return;
+  if (!confirm('注销会删掉云上的聊天、伙伴、打卡，并把本机清空。\n删了就找不回来 —— 建议先「导出我的数据」。\n\n继续？')) return;
+  if (!confirm('最后确认：真的要注销吗？')) return;
+  const c = cloudClient();
+  try {
+    if (c) {
+      const { error } = await c.database.from('yueliao_profile').delete().eq('owner_id', cloudUser.id);
+      if (error) throw error;
+    }
+  } catch (e) {
+    return toast('云端没删干净：' + (e.message || e) + '，稍后再试');
+  }
+  try { await c?.auth.signOut(); } catch { /* 忽略 */ }
+  cloudUser = null;
+  wipeLocalData();
+  toast('已注销，数据已删除');
+  setTimeout(() => location.reload(), 800);
+}
+
 async function cloudLogout() {
   try { await cloudClient()?.auth.signOut(); } catch { /* 忽略 */ }
   cloudUser = null;
@@ -2873,7 +3149,45 @@ function importLegacy() {
 }
 
 /* ================= 开屏 ================= */
-(async function startApp() {
+
+/* ---------- 隐私政策门 ----------
+ * 上架硬要求：点了同意才允许有任何收集。所以这里是一道硬闸 ——
+ * 没同意之前不初始化账号服务、不同步、不调模型，连本地身份都不读。
+ * 网页版没有 exitApp，只能提示用户关页面。 */
+const PRIVACY_KEY = 'zy.privacy';
+const PRIVACY_VER = '1';
+
+function privacyAgreed() {
+  return safeGet(PRIVACY_KEY) === PRIVACY_VER;
+}
+
+function showPrivacyGate() {
+  const g = $('#gate');
+  if (!g) { bootSequence(); return; }   // 结构被改坏了：宁可放行，别把用户关在门外
+  g.hidden = false;
+
+  $('#gateNo').onclick = () => {
+    if (window.YueliaoShell?.exitApp) {
+      window.YueliaoShell.exitApp();
+      return;
+    }
+    const tip = $('#gateTip');
+    if (tip) tip.textContent = '那就先到这里。直接关掉这个页面就行。';
+  };
+  $('#gateYes').onclick = () => {
+    safeSet(PRIVACY_KEY, PRIVACY_VER);
+    g.hidden = true;
+    bootSequence();
+  };
+  $('#gateMore').onclick = () => { $('#privacySheet')?.classList.add('on'); };
+  const mask = $('#privacySheet .mask');
+  if (mask) mask.onclick = () => $('#privacySheet')?.classList.remove('on');
+  document.querySelectorAll('#privacySheet [data-close]').forEach((el) => {
+    el.onclick = () => $('#privacySheet')?.classList.remove('on');
+  });
+}
+
+async function bootSequence() {
   const km = keyMode();
   if (!km) {
     if (token) boot();
@@ -2886,6 +3200,11 @@ function importLegacy() {
   if (localIdentity()?.name) { bootLocal(localIdentity().name); return; }
   if (cloudClient()) { go('account'); applyBg(); }
   else { go('login'); applyBg(); paintModelUI(); }
+}
+
+(async function startApp() {
+  if (!privacyAgreed()) { showPrivacyGate(); return; }
+  await bootSequence();
 })();
 
 /* ================= PWA ================= */

@@ -13,6 +13,9 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 import android.util.Log;
 import android.view.View;
 import android.view.Window;
@@ -37,12 +40,15 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.security.KeyStore;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
 import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -70,6 +76,8 @@ public class MainActivity extends Activity {
     private static final int REQ_PICK = 1001;
     private static final int REQ_LOC = 1002;
     private static final int REQ_CAM = 1003;
+    private static final int REQ_EXPORT = 1004;
+    private static final int REQ_IMPORT = 1005;
 
     private WebView web;
     /* 网页里的 <input type="file"> 要靠这个回调才能拉起相册；不实现的话，点头像毫无反应 */
@@ -81,10 +89,18 @@ public class MainActivity extends Activity {
     private PermissionRequest camReq;
     /* 加密页面解出来存这儿：只在第一次请求时算一次，后面直接给 */
     private byte[] pageCache;
+    /* 导出时先攒在内存里，等用户在系统窗口里选完保存位置再写 */
+    private String exportName;
+    private String exportBody;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+
+        /* 正式包不需要远程调试。开着等于给 adb 一条直通页面和 JS 接口的路 */
+        if (Build.VERSION.SDK_INT >= 19) {
+            WebView.setWebContentsDebuggingEnabled(false);
+        }
 
         Window w = getWindow();
         w.setStatusBarColor(Color.parseColor(BG));
@@ -99,6 +115,10 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);       // 聊天记录、Key、偏好全在 localStorage
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false);        // 不给文件系统权限，资源走拦截器
+        s.setAllowContentAccess(false);     // content:// 也不给，页面不需要读别的应用
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setMediaPlaybackRequiresUserGesture(false);  // 形象动画自动播
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setSupportZoom(false);
@@ -176,6 +196,45 @@ public class MainActivity extends Activity {
             @JavascriptInterface
             public String shell() { return "android"; }
 
+            /* 隐私政策点「不同意」：按上架要求直接退出，不能挂着后台继续跑 */
+            @JavascriptInterface
+            public void exitApp() {
+                runOnUiThread(new Runnable() {
+                    public void run() { finish(); }
+                });
+            }
+
+            /* 导出：交给系统的「保存到…」窗口，不申请存储权限，用户自己选位置。
+               写好了回调 window.__ylExport(ok, 说明)。 */
+            @JavascriptInterface
+            public void exportText(String name, String content) {
+                exportName = (name == null || name.isEmpty()) ? "yuciyuan-backup.json" : name;
+                exportBody = content == null ? "" : content;
+                try {
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/json");
+                    i.putExtra(Intent.EXTRA_TITLE, exportName);
+                    startActivityForResult(i, REQ_EXPORT);
+                } catch (Throwable t) {
+                    exportBody = null;
+                    callJs("window.__ylExport&&window.__ylExport(false," + JSONObject.quote("打不开保存窗口") + ")");
+                }
+            }
+
+            /* 导入：同理，让系统挑文件。读到的原文回调 window.__ylImport(ok, 文本) */
+            @JavascriptInterface
+            public void importText() {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    startActivityForResult(i, REQ_IMPORT);
+                } catch (Throwable t) {
+                    callJs("window.__ylImport&&window.__ylImport(false," + JSONObject.quote("打不开文件选择器") + ")");
+                }
+            }
+
             /* 有些模型接口（比如智谱）不放 CORS，网页里 fetch 会被浏览器拦死。
                这里用原生 HTTP 代发：Key 只在这台手机上，不经过我们的服务器。
                发完回调 window.__ylHttp(id, 状态码, 原文)，id 由 JS 那边给。 */
@@ -230,6 +289,12 @@ public class MainActivity extends Activity {
                 }).start();
             }
         }, "YueliaoShell");
+
+        /* 本地数据加密通道。密钥由 Android Keystore 生成，只活在这台设备的安全区里：
+         * 不能导出、不随备份走。页面侧所有 localStorage 读写都经过这里，落盘的永远是密文。
+         * 拿不到密钥时（换签名重装、从备份恢复、root 抹了 keystore）返回 null，
+         * 页面按「没有这份数据」处理 —— 宁可少读，也不能把密文当明文渲染。 */
+        web.addJavascriptInterface(new StoreSeal(), "ZyStore");
 
         web.setWebChromeClient(new WebChromeClient() {
             /* 网页里的 alert / confirm 默认不一定弹得出来，删伙伴、清记录都靠它，自己接管 */
@@ -327,6 +392,85 @@ public class MainActivity extends Activity {
 
         setContentView(web);
         web.loadUrl(START);
+    }
+
+    /* ============ 本地存储加密 ============
+     *
+     * 明文聊天记录、模型 Key 都躺在 WebView 的 localStorage 里，那是 App 私有目录 ——
+     * 普通应用读不到，但 root、取证工具、adb backup 都能整份拖走。
+     * 这里用 Android Keystore 里一把不可导出的 AES-256 密钥做信封加密：
+     * 密文落盘、密钥留在安全区，拷走文件也只是一堆 base64。
+     *
+     * 代价：密钥跟设备绑定。卸载、换签名重装、从备份恢复都会解不开旧数据 ——
+     * 所以「导出我的数据」是配套能力，不能省。
+     */
+    private static final String STORE_ALIAS = "zy.local.v1";
+
+    public static class StoreSeal {
+        /* Keystore 取 key 要读文件，缓存一份在进程里，别每次读写都走一遍 */
+        private static SecretKey cached;
+
+        private static synchronized SecretKey key() throws Exception {
+            if (cached != null) return cached;
+            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            if (ks.containsAlias(STORE_ALIAS)) {
+                KeyStore.Entry e = ks.getEntry(STORE_ALIAS, null);
+                if (e instanceof KeyStore.SecretKeyEntry) {
+                    cached = ((KeyStore.SecretKeyEntry) e).getSecretKey();
+                    return cached;
+                }
+            }
+            KeyGenerator kg = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            kg.init(new KeyGenParameterSpec.Builder(STORE_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .setRandomizedEncryptionRequired(true)
+                    .build());
+            cached = kg.generateKey();
+            return cached;
+        }
+
+        /** 明文进，base64(iv||密文) 出。失败返回空串，页面会退回不加密——绝不丢数据。 */
+        @JavascriptInterface
+        public String seal(String plain) {
+            if (plain == null) return "";
+            try {
+                Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(Cipher.ENCRYPT_MODE, key());
+                byte[] iv = c.getIV();
+                byte[] body = c.doFinal(plain.getBytes("UTF-8"));
+                byte[] out = new byte[iv.length + body.length];
+                System.arraycopy(iv, 0, out, 0, iv.length);
+                System.arraycopy(body, 0, out, iv.length, body.length);
+                return Base64.encodeToString(out, Base64.NO_WRAP);
+            } catch (Throwable t) {
+                Log.w("Yuciyuan", "本地加密失败: " + t);
+                return "";
+            }
+        }
+
+        /** 反方向。解不开返回 null（页面据此判定这份数据不属于这台设备）。 */
+        @JavascriptInterface
+        public String unseal(String b64) {
+            if (b64 == null || b64.length() < 20) return null;
+            try {
+                byte[] blob = Base64.decode(b64, Base64.NO_WRAP);
+                if (blob.length < 12 + 16) return null;
+                byte[] iv = new byte[12];
+                System.arraycopy(blob, 0, iv, 0, 12);
+                Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, iv));
+                byte[] body = new byte[blob.length - 12];
+                System.arraycopy(blob, 12, body, 0, body.length);
+                return new String(c.doFinal(body), "UTF-8");
+            } catch (Throwable t) {
+                Log.w("Yuciyuan", "本地解密失败: " + t);
+                return null;
+            }
+        }
     }
 
     /* ============ 页面解密 / 来源校验 ============
@@ -575,11 +719,94 @@ public class MainActivity extends Activity {
             }
             return;
         }
+
+        if (req == REQ_EXPORT) {
+            String body = exportBody;
+            exportBody = null;
+            if (res != RESULT_OK || data == null || data.getData() == null) {
+                callJs("window.__ylExport&&window.__ylExport(false,'已取消')");
+                return;
+            }
+            String msg = "";
+            boolean ok = false;
+            OutputStream os = null;
+            try {
+                os = getContentResolver().openOutputStream(data.getData());
+                os.write(body == null ? new byte[0] : body.getBytes("UTF-8"));
+                os.flush();
+                ok = true;
+            } catch (Throwable t) {
+                msg = t.getMessage() == null ? "写不进去" : t.getMessage();
+            } finally {
+                if (os != null) try { os.close(); } catch (IOException ignored) { }
+            }
+            callJs("window.__ylExport&&window.__ylExport(" + ok + ","
+                    + JSONObject.quote(ok ? "已保存" : msg) + ")");
+            return;
+        }
+
+        if (req == REQ_IMPORT) {
+            if (res != RESULT_OK || data == null || data.getData() == null) {
+                callJs("window.__ylImport&&window.__ylImport(false,'已取消')");
+                return;
+            }
+            String text = null;
+            String msg = "";
+            InputStream in = null;
+            try {
+                in = getContentResolver().openInputStream(data.getData());
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                long total = 0;
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    total += n;
+                    /* 备份文件不该有这么大，超过就拒，别让一次误选把内存吃穿 */
+                    if (total > 32L * 1024 * 1024) throw new IOException("文件太大（超过 32MB）");
+                    bos.write(buf, 0, n);
+                }
+                text = new String(bos.toByteArray(), "UTF-8");
+            } catch (Throwable t) {
+                msg = t.getMessage() == null ? "读不出来" : t.getMessage();
+            } finally {
+                if (in != null) try { in.close(); } catch (IOException ignored) { }
+            }
+            if (text == null) {
+                callJs("window.__ylImport&&window.__ylImport(false," + JSONObject.quote(msg) + ")");
+            } else {
+                callJsWithText("__ylImport", text);
+            }
+            return;
+        }
+
         super.onActivityResult(req, res, data);
     }
 
+    /* 在页面里跑一段 JS。post 到 UI 线程执行，顺序由队列保证 */
+    private void callJs(final String js) {
+        if (web == null) return;
+        web.post(new Runnable() {
+            public void run() {
+                if (web != null) web.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    /* 大段文本（备份 JSON 可能几 MB）别塞进一个 evaluateJavascript：
+       切成 200KB 一段拼到 window.__ylBuf，最后一次性交给页面。 */
+    private void callJsWithText(final String fn, final String text) {
+        final int CH = 200 * 1024;
+        callJs("window.__ylBuf='';");
+        for (int i = 0; i < text.length(); i += CH) {
+            String part = text.substring(i, Math.min(text.length(), i + CH));
+            callJs("window.__ylBuf+=" + JSONObject.quote(part) + ";");
+        }
+        callJs("window." + fn + "&&window." + fn + "(true,window.__ylBuf);window.__ylBuf='';");
+    }
+
     @Override
-    public void onBackPressed() {        if (web != null && web.canGoBack()) {
+    public void onBackPressed() {
+        if (web != null && web.canGoBack()) {
             web.goBack();
         } else {
             super.onBackPressed();

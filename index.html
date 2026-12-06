@@ -444,6 +444,37 @@ if (location.protocol === 'file:') {
 
   /* ---- 模型面板 ---- */
   .sheet.tall .body{max-height:90%}
+
+  /* ---------- 首启隐私门 ---------- */
+  .gate{position:absolute;inset:0;z-index:60;background:#070B10;
+    display:flex;flex-direction:column;
+    padding:calc(var(--safe-t) + 34px) 24px calc(var(--safe-b) + 16px)}
+  .gate h2{margin:0 0 8px;font-size:21px;font-weight:650;letter-spacing:-.3px}
+  .gate .sub{margin:0 0 18px;font-size:12.5px;color:var(--text-3);line-height:1.7}
+  /* 注意：页面里另有一处 .card{display:flex}（聊天气泡的卡片），
+     这里必须显式写回 block，否则正文会被拉成一左一右两栏 */
+  .gate .card{display:block;flex:0 1 auto;overflow-y:auto;background:rgba(18,28,38,.72);border:1px solid var(--line);
+    border-radius:16px;padding:15px 15px 13px;font-size:12.5px;line-height:1.85;color:var(--text-2)}
+  .gate .card ul{margin:0;padding-left:17px}
+  .gate .card li{margin:0 0 9px}
+  .gate .card b{color:var(--text);font-weight:600}
+  .gate .acts{display:flex;gap:10px;padding-top:14px;margin-top:auto}
+  .gate .acts .btn{flex:1;text-align:center;padding:13px;border-radius:14px;font-size:14px;font-weight:600}
+  .gate .no{background:rgba(255,255,255,.06);color:var(--text-2)}
+  .gate .yes{background:var(--accent);color:#052A26}
+  .gate .lnk{text-align:center;font-size:12px;color:var(--text-3);padding-top:12px}
+  .gate .lnk:active{color:var(--accent)}
+
+  /* ---------- 关于 ---------- */
+  .about-head{display:flex;gap:13px;align-items:center;padding:6px 2px 16px}
+  .about-mark{width:52px;height:52px;border-radius:17px;display:grid;place-items:center;
+    background:radial-gradient(120% 120% at 30% 20%,rgba(95,211,196,.34),rgba(11,18,25,.92));
+    border:1px solid rgba(95,211,196,.32);color:#BFF3EA;font-size:20px;font-weight:700;flex:none}
+  .about-head h3{margin:0 0 4px;font-size:16px;font-weight:650}
+  .about-head h3 span{font-size:11.5px;font-weight:400;color:var(--text-3);margin-left:5px}
+  .about-head p{margin:0;font-size:12px;color:var(--text-3);line-height:1.6}
+  .license-text{margin:0;padding:2px 2px 20px;font:11px/1.75 ui-monospace,Menlo,Consolas,monospace;
+    color:var(--text-2);white-space:pre-wrap;word-break:break-word;max-height:64vh;overflow-y:auto}
   .ms-body{overflow-y:auto;min-height:0;padding-bottom:10px}
 
   /* ---------- 建议信箱 ---------- */
@@ -851,6 +882,22 @@ if (location.protocol === 'file:') {
         </div>
       </div>
 
+      <div class="g-title">数据</div>
+      <div class="group">
+        <div class="item tap" id="dataExport">
+          <span class="k">导出我的数据<em>聊天、伙伴、人设、打卡；不含模型 Key</em></span>
+          <span class="v">›</span>
+        </div>
+        <div class="item tap" id="dataImport" hidden>
+          <span class="k">从备份导入<em>换手机、重装后把记录搬回来</em></span>
+          <span class="v">›</span>
+        </div>
+        <div class="item tap" id="dataWipe">
+          <span class="k danger">清除本机所有数据</span>
+          <span class="v">›</span>
+        </div>
+      </div>
+
       <div class="g-title">账号</div>
       <div class="group" id="acctGroup"></div>
 
@@ -864,6 +911,17 @@ if (location.protocol === 'file:') {
         <div class="item tap" id="fbBoxRow" hidden>
           <span class="k">反馈信箱<em>所有人写来的，只有你能看</em></span>
           <span class="v"><span id="fbNew"></span> ›</span>
+        </div>
+      </div>
+
+      <div class="g-title">关于</div>
+      <div class="group">
+        <div class="item tap" id="aboutRow">
+          <span class="k">鱼次元<em>她在这里</em></span>
+          <span class="v" id="aboutVer">v2.8.0 ›</span>
+        </div>
+        <div class="item tap" id="privacyRow">
+          <span class="k">隐私政策</span><span class="v">›</span>
         </div>
       </div>
 
@@ -1164,6 +1222,149 @@ if (location.protocol === 'file:') {
       <div class="sheet-tip" id="sheetTip">点表情直接发送 · 点「+」添加自己的图</div>
     </div>
   </div>
+
+  <!-- ============ 关于 ============ -->
+  <div class="sheet" id="aboutSheet">
+    <div class="mask" data-close></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b>关于</b><span class="sp"></span>
+        <div class="mini-btn" data-close>关闭</div>
+      </div>
+      <div class="ms-body">
+        <div class="about-head">
+          <div class="about-mark">鱼</div>
+          <div>
+            <h3>鱼次元 <span id="aboutVer2">v2.8.0</span></h3>
+            <p>一个只属于你的对话空间。她记得你说过的话。</p>
+          </div>
+        </div>
+        <div class="group">
+          <div class="item"><span class="k">开发者</span><span class="v">ziyang</span></div>
+          <div class="item"><span class="k">本机存储</span><span class="v">设备密钥加密</span></div>
+          <div class="item tap" id="aboutPrivacy"><span class="k">隐私政策</span><span class="v">›</span></div>
+          <div class="item tap" id="aboutLicense"><span class="k">开源许可</span><span class="v">Apache-2.0 ›</span></div>
+          <div class="item"><span class="k">第三方组件</span><span class="v">WorkBuddy Cloud SDK</span></div>
+        </div>
+        <p class="sheet-tip">by ziyang · 请勿用于违法用途</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 开源许可全文 ============ -->
+  <div class="sheet tall" id="licenseSheet">
+    <div class="mask" data-close></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b>开源许可</b><span class="sp"></span>
+        <div class="mini-btn" data-close>关闭</div>
+      </div>
+      <pre class="license-text" id="licenseText">读取中…</pre>
+    </div>
+  </div>
+
+  <!-- ============ 首次启动：隐私政策 ============
+       上架要求：同意之前不许有任何收集行为。所以这一层没点「同意」，
+       启动流程不会往下走，也不会初始化账号服务、不会发任何网络请求。 -->
+  <div class="gate" id="gate" hidden>
+    <h2>开始之前</h2>
+    <p class="sub">鱼次元要先跟你说清楚：她会记住你，而记住的东西放在哪、谁能看到。</p>
+    <div class="card">
+      <ul>
+        <li><b>只存该存的。</b>你的昵称、头像、生日（可不填）、伙伴人设、聊天内容、打卡记录。
+            不读通讯录、短信、通话记录、应用列表，不取设备唯一标识。</li>
+        <li><b>存在哪。</b>全部先存在这台手机上，用系统密钥库里的设备密钥加密。
+            只有你注册并登录账号，才会同步到你自己的云端空间 —— 按账号隔离，别人读不到。</li>
+        <li><b>权限只在用到时申请。</b>定位和相机只在你主动点「打卡」时打开，
+            拒绝也不影响聊天。</li>
+        <li><b>你说了算。</b>随时可以导出全部数据、清空本机、注销账号并删除云端数据。</li>
+        <li><b>第三方。</b>你选哪家模型，对话就会发给哪家（DeepSeek、智谱等）；
+            打卡时坐标会发给高德地图。它们按各自的隐私政策处理。</li>
+      </ul>
+      <p style="margin:14px 0 0;color:var(--text-3);font-size:11.5px">
+        完整条款见下方「隐私政策」。继续即表示你已阅读并同意。
+      </p>
+    </div>
+    <div class="acts">
+      <div class="btn no" id="gateNo">不同意</div>
+      <div class="btn yes" id="gateYes">同意并继续</div>
+    </div>
+    <div class="lnk" id="gateMore">查看完整隐私政策</div>
+    <div class="lnk" id="gateTip" style="padding-top:2px"></div>
+  </div>
+
+  <!-- ============ 隐私政策全文 ============ -->
+  <div class="sheet tall" id="privacySheet">
+    <div class="mask" data-close></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b>隐私政策</b><span class="sp"></span>
+        <div class="mini-btn" data-close>关闭</div>
+      </div>
+      <div class="ms-body" style="font-size:12.5px;line-height:1.9;color:var(--text-2)">
+        <p style="color:var(--text-3);font-size:11.5px">版本 1.0 · 2026-12-06</p>
+
+        <p><b style="color:var(--text)">一、我们收集什么</b></p>
+        <ul style="padding-left:17px;margin:6px 0 14px">
+          <li>你自己填的：昵称、头像、生日（可不填）、伙伴的名字与人设、聊天背景、表情包。</li>
+          <li>你和伙伴的对话内容，以及你让她「记住」的事。</li>
+          <li>打卡：地点名称与坐标、你拍的照片。原图只留在这台手机上，随账号同步的是缩小后的图。</li>
+          <li>你写给我们的反馈内容。</li>
+          <li>注册账号时的邮箱和密码。密码由账号服务加盐哈希存储，我们看不到明文。</li>
+          <li>你自己填的模型 API Key、高德地图 Key。只存在这台手机上；如果登录了账号，
+              Key 会先用你的登录密码派生的密钥加密，再随账号备份 —— 我们不持有你的密码，也就解不开它。</li>
+        </ul>
+
+        <p><b style="color:var(--text)">二、我们不收集什么</b></p>
+        <p style="margin:6px 0 14px">通讯录、短信、通话记录、应用列表、IMEI 等设备唯一标识、剪贴板内容、后台位置。
+          没有广告 SDK，没有行为分析 SDK，不向任何第三方出售或共享你的数据用于营销。</p>
+
+        <p><b style="color:var(--text)">三、数据放在哪</b></p>
+        <ul style="padding-left:17px;margin:6px 0 14px">
+          <li><b>本机：</b>全部内容，用 Android Keystore 里的设备密钥加密存储。
+              密钥不可导出，拷走存储文件也读不出内容。</li>
+          <li><b>云端：</b>只有你注册并登录后才同步。数据按账号隔离（行级安全策略），
+              只有你本人的登录令牌能读写你那一行。</li>
+          <li><b>第三方：</b>你选择的模型服务商会收到你发出的对话内容；打卡时高德地图会收到坐标。
+              这些请求由你的设备直接发出，不经过我们的服务器。</li>
+        </ul>
+
+        <p><b style="color:var(--text)">四、权限说明</b></p>
+        <ul style="padding-left:17px;margin:6px 0 14px">
+          <li><b>网络：</b>调用模型、同步账号、加载地图。</li>
+          <li><b>定位：</b>只在你点「打卡」时取一次，用于判断你是否在目标地点附近。不打卡不取。</li>
+          <li><b>相机：</b>只在你点「拍照打卡」时打开，用于拍下当下的风景。</li>
+        </ul>
+
+        <p><b style="color:var(--text)">五、你的权利</b></p>
+        <ul style="padding-left:17px;margin:6px 0 14px">
+          <li><b>导出：</b>设置 → 数据 → 导出我的数据，得到一份完整 JSON。</li>
+          <li><b>删除本机：</b>设置 → 数据 → 清除本机所有数据。</li>
+          <li><b>注销：</b>设置 → 账号 → 注销账号，删除云端那份数据并清空本机。</li>
+          <li><b>彻底删除账号记录：</b>注销后，邮箱记录仍会留在账号服务里（不含任何聊天内容）。
+              如需一并删除，请通过下面的联系方式告诉我。</li>
+        </ul>
+
+        <p><b style="color:var(--text)">六、未成年人</b></p>
+        <p style="margin:6px 0 14px">14 周岁以下请在监护人知情并同意后使用。我们不会主动收集未成年人的额外信息。</p>
+
+        <p><b style="color:var(--text)">七、安全</b></p>
+        <p style="margin:6px 0 14px">传输全程 HTTPS；本机数据加密；云端按账号隔离。
+          但没有任何系统是绝对安全的 —— 请设置一个你不会在别处复用的密码。</p>
+
+        <p><b style="color:var(--text)">八、变更</b></p>
+        <p style="margin:6px 0 14px">政策有实质变化时，会在 App 内再次提示，重新征得同意。</p>
+
+        <p><b style="color:var(--text)">九、联系我们</b></p>
+        <p style="margin:6px 0 18px">App 内：设置 → 给鱼次元写封信。<br />
+          开发者：ziyang（开源仓库的 Issues 也收）。</p>
+      </div>
+    </div>
+  </div>
+
 
   <input type="file" id="filePick" accept="image/*" hidden />
   <input type="file" id="ckFile" accept="image/*" hidden />
