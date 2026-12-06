@@ -14,6 +14,10 @@ const b64 = (f) => fs.readFileSync(path.join(DIR, f)).toString('base64');
 /* --apk：给安卓壳用。不写死服务器地址（页面从 assets 读，路径就该是相对的），
    并且默认进 Key 模式 —— 装到手机上就该能独立说话，不靠电脑。 */
 const apkMode = process.argv.includes('--apk');
+/* --with-cloud：只有显式要求时才把本机私有云配置打进包。
+   APK 是发给别人装的，默认绝不能带作者自己的 endpoint / publishableKey —— 那等于
+   把私有云应用的写入口一起发出去。要给自己打带账号功能的包，就显式加这个参数。 */
+const withCloud = process.argv.includes('--with-cloud');
 /* 默认不预置任何服务器地址：公开分发的包里不该带作者的内网 IP。
    想给网页版预置一个，就显式传参：node build-single.mjs http://192.168.1.20:3400 */
 const serverAddr = apkMode ? '' : String(process.argv[2] || '').replace(/\/+$/, '');
@@ -61,6 +65,9 @@ html = html.replace('<script src="personas.js"></script>', () => `<script>\n${pe
 /* 6.4 云配置：公开模板 + 可选私有覆盖。都没有就内联一个空对象，账号功能自动关闭 */
 const cloudParts = [];
 for (const f of ['cloud.config.js', 'cloud.config.local.js']) {
+  /* APK 分发包跳过私有配置：空配置 = 账号入口隐藏 = 纯本机运行，
+     这也是「只发安装包、不开服务器」这个承诺能成立的前提。 */
+  if (f === 'cloud.config.local.js' && apkMode && !withCloud) continue;
   if (fs.existsSync(path.join(DIR, f))) cloudParts.push(read(f));
 }
 if (!cloudParts.length) cloudParts.push('window.YCY_CLOUD = {};');
@@ -115,6 +122,10 @@ if (apkMode) {
   const assetsDir = path.join(DIR, 'android', 'assets', 'www');
   fs.mkdirSync(assetsDir, { recursive: true });
   const out = path.join(assetsDir, 'index.html');
+  /* 兜底：分发包里出现云端密钥就直接失败，别等发布之后才发现 */
+  if (!withCloud && /wbpk_[A-Za-z0-9_]{20,}/.test(html)) {
+    throw new Error('APK 资源里出现了云端 publishableKey —— cloud.config.local.js 被误打包了');
+  }
   fs.writeFileSync(out, html, 'utf8');
   for (const f of ['pet-idle.webm', 'pet-happy.webm']) {
     fs.copyFileSync(path.join(DIR, f), path.join(assetsDir, f));
