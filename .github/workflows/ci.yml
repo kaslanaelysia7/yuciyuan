@@ -1,0 +1,50 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  crypto:
+    name: 加密往返与账号隔离
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 测试直接从 app.js 里抽真实函数来跑，不是复写的副本。
+      # 所以这里不装依赖，也没有 npm ci —— 这个项目本身就是零运行时依赖。
+      - name: 跑加密测试
+        run: node tests/crypto.test.mjs
+
+  page:
+    name: 单文件页面可构建
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 构建网页版
+        run: node build-single.mjs
+
+      # 公开分发的页面里不该出现作者的服务器地址、私钥、本机路径
+      - name: 检查产物里没有敏感残留
+        run: |
+          OUT="鱼次元-手机版.html"
+          test -s "$OUT"
+          if grep -nE "wbpk_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{24,}|10\.[0-9]+\.[0-9]+\.[0-9]+:3400" "$OUT"; then
+            echo "::error::构建产物里出现了密钥或内网地址"
+            exit 1
+          fi
+          echo "干净：$(wc -c < "$OUT") 字节"

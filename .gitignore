@@ -36,3 +36,6 @@ Thumbs.db
 # 私有角色卡（作者本机的人设，不进仓库）
 roles.local/
 personas.local.js
+
+# 说明书的长图与 PDF 重复，只留 PDF 和 HTML
+鱼次元-使用说明.png

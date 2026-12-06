@@ -1,0 +1,62 @@
+name: 报告一个问题
+description: 闪退、数据丢失、界面错位、模型接不上
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        如果是**安全问题或数据泄露**，请不要在这里发，按 [SECURITY.md](../blob/main/SECURITY.md) 私下报。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: 设置 → 关于，或登录页标题旁那串 v2.x.x
+      placeholder: v2.8.1
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: 在哪出的问题
+      options:
+        - 安卓安装包
+        - 网页版单文件 HTML
+        - 自己打包出来的
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: 用什么模型
+      options:
+        - 自己的 Key
+        - 连电脑（局域网）
+        - 还没配，只是界面问题
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 越具体越好。能复现的步骤、报错原文、截图都放这儿。
+      placeholder: |
+        1. 打开 App
+        2. 进对话
+        3. ……
+        期望：……
+        实际：……
+    validations:
+      required: true
+  - type: textarea
+    id: device
+    attributes:
+      label: 设备信息
+      description: 手机型号、安卓版本；网页版写浏览器和版本
+      placeholder: 红米 K60 / Android 14
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 确认一下
+      options:
+        - label: 贴出来的截图和日志里已经去掉了 Key、聊天记录、个人信息
+          required: true

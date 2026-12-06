@@ -14,7 +14,9 @@ const b64 = (f) => fs.readFileSync(path.join(DIR, f)).toString('base64');
 /* --apk：给安卓壳用。不写死服务器地址（页面从 assets 读，路径就该是相对的），
    并且默认进 Key 模式 —— 装到手机上就该能独立说话，不靠电脑。 */
 const apkMode = process.argv.includes('--apk');
-const serverAddr = apkMode ? '' : (process.argv[2] || 'http://10.188.219.130:3400').replace(/\/+$/, '');
+/* 默认不预置任何服务器地址：公开分发的包里不该带作者的内网 IP。
+   想给网页版预置一个，就显式传参：node build-single.mjs http://192.168.1.20:3400 */
+const serverAddr = apkMode ? '' : String(process.argv[2] || '').replace(/\/+$/, '');
 
 let html = read('index.html');
 let js = read('app.js');
@@ -29,9 +31,12 @@ html = html.replace(/<link rel="manifest"[^>]*>\s*/i, '');
 const imgs = {
   '/char-luo.png': b64('char-luo.png'),
   '/char-fish.png': b64('char-fish.png'),
+  '/icon-192.png': b64('icon-192.png'),   // 登录页顶部的应用图标
 };
 for (const [src, data] of Object.entries(imgs)) {
-  js = js.split(`"${src}"`).join(`"data:image/png;base64,${data}"`);
+  const uri = `"data:image/png;base64,${data}"`;
+  js = js.split(`"${src}"`).join(uri);
+  html = html.split(`"${src}"`).join(uri);   // 页面骨架里的 <img> 也要内嵌
 }
 html = html.replace(/href="icon-192\.png"/g, () => `href="data:image/png;base64,${b64('icon-192.png')}"`);
 

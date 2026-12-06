@@ -1,0 +1,23 @@
+name: 提个想法
+description: 想要的功能、觉得别扭的地方、界面上的建议
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到的是什么
+      description: 先说场景，再说你想要什么。直接说「加个 XX 功能」通常聊不下去。
+      placeholder: 我在……的时候，总得……，能不能……
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: 你希望它怎么表现
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: 先对一下方向
+      options:
+        - label: 我知道这个项目刻意不带云端页面、不做账号体系之外的联网
+        - label: 我知道改动不能破坏老用户已有的数据

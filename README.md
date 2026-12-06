@@ -1,26 +1,74 @@
 # 鱼次元 · Yuciyuan
 
-一个装在手机里的私人对话空间。她记得你说过的话，也记得你哪天生日。
+**一个装在手机里的私人对话空间。她记得你说过的话，也记得你哪天生日。**
 
-不是又一个「AI 聊天壳」：整个 App 没有一行远程页面，页面本身加密锁在安装包里，
-本机数据用 Android Keystore 的设备密钥加密，云端一人一行、行级隔离。
+<p>
+  <a href="https://github.com/kaslanaelysia7/yuciyuan/releases/latest"><img alt="release" src="https://img.shields.io/badge/release-v2.8.1-5FD3C4"></a>
+  <img alt="platform" src="https://img.shields.io/badge/platform-Android%208.0%2B-3DDC84">
+  <img alt="size" src="https://img.shields.io/badge/APK-1.4%20MB-blue">
+  <img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-lightgrey">
+  <img alt="deps" src="https://img.shields.io/badge/runtime%20dependencies-0-black">
+</p>
+
+不是又一个「AI 聊天壳」。整个 App 没有一行远程页面，页面本身加密锁在安装包里，
+本机数据用 Android Keystore 的设备密钥加密，云端一人一行、行级隔离、端到端信封加密。
 你可以随时把全部数据导出，也可以一句话把它删干净。
 
-> 单文件前端（零运行时依赖）+ 一个极简 Android WebView 壳 + 可选的云端账号同步。
+> 单文件前端（零运行时依赖）+ 一个约 700 行的 Android WebView 壳 + 可选的云端账号同步。
+
+<p align="center">
+  <img src="docs/screenshots/01-privacy.png" width="19%" alt="首启隐私说明">
+  <img src="docs/screenshots/02-login.png" width="19%" alt="登录">
+  <img src="docs/screenshots/03-chat.png" width="19%" alt="对话">
+  <img src="docs/screenshots/04-settings.png" width="19%" alt="设置">
+</p>
+
+<p align="center"><sub>首启先说清楚存什么 · 一个名字就能开始 · 对话 · 设置<br>截图里的聊天是演示数据</sub></p>
 
 ---
 
 ## 目录
 
+- [下载与安装](#下载与安装)
 - [它长什么样](#它长什么样)
 - [技术架构](#技术架构)
 - [安全设计](#安全设计)
 - [快速开始](#快速开始)
 - [自建云端](#自建云端)
+- [换成你自己的角色](#换成你自己的角色)
 - [目录结构](#目录结构)
-- [上架清单](#上架清单)
+- [常见问题](#常见问题)
+- [分发与合规](#分发与合规)
 - [贡献](#贡献)
 - [许可](#许可)
+
+---
+
+## 下载与安装
+
+**安装包**：[Releases](https://github.com/kaslanaelysia7/yuciyuan/releases/latest) → `Yuciyuan-v2.8.1.apk`（1.4 MB）
+
+- 系统要求：Android 8.0（API 26）及以上
+- 下载后允许「安装未知来源应用」即可。首次打开会让你先看一页隐私说明，不同意就退出。
+- 校验一下再装（可选，但建议）：
+
+```bash
+sha256sum Yuciyuan-v2.8.1.apk
+# 和 Release 页面里 SHA256SUMS 的那一行对比
+```
+
+签名证书指纹（认准这个，不是它就别装）：
+
+```
+SHA-256  5F:0E:3F:1E:84:E8:14:44:A1:81:2F:E5:2C:AD:37:3E:1E:0D:CA:EE:B4:5B:B4:93:4F:AF:52:87:22:5E:83:53
+```
+
+**装完不能直接聊**：这个 App 不自带模型额度。去设置里填一个自己的 Key
+（DeepSeek、智谱 GLM 之类兼容 OpenAI 协议的都行），或者在同一局域网里连自己电脑上的服务。
+Key 只存在手机里，加密后落盘。
+
+**不想装 App**：也可以只用源码，自己在电脑上跑 `node build-single.mjs`，得到单个 HTML 文件，
+发到手机浏览器打开就能用（功能一样，只是少了 Keystore 那层硬件加密）。
 
 ---
 
@@ -41,6 +89,8 @@
 | --- | --- |
 | 自己的 Key | 填 DeepSeek / 智谱 等兼容 OpenAI 协议的 Key，对话直接从手机发出 |
 | 连我的电脑 | 局域网里跑一个兼容 `/v1/chat/completions` 的服务，手机连过去 |
+
+两种模式都不经过作者的服务器 —— 这个项目没有「作者的服务器」。
 
 ---
 
@@ -191,6 +241,14 @@ RLS 照样保留（四条策略全部限定 `owner_id = auth.uid()`），但它�
 node build-single.mjs          # 产出 鱼次元-手机版.html
 ```
 
+想给网页版预置一个局域网服务器地址（省得每次手填）：
+
+```bash
+node build-single.mjs http://192.168.1.20:3400
+```
+
+不传就为空，页面上什么都预填，用户在设置里自己填。
+
 ### Android
 
 ```bash
@@ -219,8 +277,11 @@ bash android/build.sh
 自检：
 
 ```bash
+node tests/crypto.test.mjs     # 19 项：往返、错密码、换盐、改字节、账号隔离
 node verify-pack.mjs           # 明文残留、密文可解、换证书必失败
 ```
+
+CI 里跑的就是这两条（见 [`.github/workflows/ci.yml`](.github/workflows/ci.yml)）。
 
 ---
 
@@ -253,36 +314,6 @@ window.YCY_CLOUD_LOCAL = {
 
 ---
 
-## 目录结构
-
-```
-yueliao/
-├── index.html              页面骨架 + 全部样式
-├── app.js                  主逻辑：对话、伙伴、记忆、云同步、备份
-├── checkin.js              打卡、地图、照片（含照片加密）
-├── feedback.js             建议信箱
-├── personas.js             内置示例人设（公开，任何人可改）
-├── personas.local.js       你自己的角色卡（不入库，构建时并进去）
-├── gen-personas.mjs        把 roles.local/*.md 抽成 personas.local.js
-├── wbcloud.js              云端 SDK（构建时内联）
-├── cloud.config.js         云端配置的空模板（入库）
-├── cloud.config.local.js   你的真实配置（不入库）
-├── build-single.mjs        单文件打包
-├── pack-enc.mjs            页面加密 + 生成 ZySeal.java
-├── verify-pack.mjs         出包自检
-├── sw.js                   PWA Service Worker（仅网页版）
-├── db/schema.sql           表结构 + RLS + 信封加密相关的列
-├── tests/crypto.test.mjs   加密往返测试（node tests/crypto.test.mjs）
-├── android/
-│   ├── AndroidManifest.xml
-│   ├── build.sh            不用 Gradle 的构建脚本
-│   ├── res/xml/            网络安全配置、备份规则
-│   └── src/.../MainActivity.java
-└── docs/PRIVACY.md         隐私政策（上架用）
-```
-
----
-
 ## 换成你自己的角色
 
 内置的 `personas.js` 是两张示例卡，随仓库公开，谁都可以改。
@@ -302,9 +333,70 @@ node build-single.mjs --apk  # 打包时自动并进去
 > 角色卡里别写具体的人名、群名、设备路径、某个平台的工具名。
 > 换了设备就失效不说，这些东西本身也不该跟着代码发出去。
 
-## 上架清单
+---
 
-代码侧已经做完的：
+## 目录结构
+
+```
+yuciyuan/
+├── index.html              页面骨架 + 全部样式
+├── app.js                  主逻辑：对话、伙伴、记忆、云同步、备份
+├── checkin.js              打卡、地图、照片（含照片加密）
+├── feedback.js             建议信箱
+├── personas.js             内置示例人设（公开，任何人可改）
+├── personas.local.js       你自己的角色卡（不入库，构建时并进去）
+├── gen-personas.mjs        把 roles.local/*.md 抽成 personas.local.js
+├── wbcloud.js              云端 SDK（构建时内联）
+├── cloud.config.js         云端配置的空模板（入库）
+├── cloud.config.local.js   你的真实配置（不入库）
+├── build-single.mjs        单文件打包
+├── pack-enc.mjs            页面加密 + 生成 ZySeal.java
+├── verify-pack.mjs         出包自检
+├── sw.js                   PWA Service Worker（仅网页版）
+├── db/schema.sql           表结构 + RLS + 信封加密相关的列
+├── tests/crypto.test.mjs   加密往返测试
+├── docs/screenshots/       README 里的界面图
+├── docs/PRIVACY.md         隐私政策（上架用）
+├── android/
+│   ├── AndroidManifest.xml
+│   ├── build.sh            不用 Gradle 的构建脚本
+│   ├── res/xml/            网络安全配置、备份规则
+│   └── src/.../MainActivity.java
+└── .github/workflows/ci.yml
+```
+
+---
+
+## 常见问题
+
+**为什么装完不能直接聊天？**
+包里有界面、逻辑、加密，没有模型额度。模型是要花钱的，作者没法替所有人付。
+去 [DeepSeek](https://platform.deepseek.com/) 或 [智谱](https://open.bigmodel.cn/) 注册拿个 Key，
+填进设置就能用；智谱的 Flash 系列日常聊天基本够用且便宜。
+
+**我的聊天记录会传到哪？**
+不登录账号：只在你手机里，加密后落盘，不联网。
+登录账号：先在本机加密成密文，再同步到你自己配的那个云端（或者作者提供的实例，看你用哪个）。
+服务端拿到的是 `AES-GCM(DEK, 快照)`，没有你的密码解不开。
+
+**换手机怎么办？**
+登录同一个账号，输密码就能把云端那份解出来。**前提是你记得密码** —— 密码忘了，谁都没救，
+这条不是设计缺陷，是端到端加密的必然结果。所以换手机之前，先去设置里导出一份。
+
+**卸载重装数据还在吗？**
+不在。本机密钥在 Keystore 里，卸载即销毁。要留就导出，或者先登录账号同步。
+
+**能商用吗？**
+Apache-2.0，可以。保留版权声明和 NOTICE 就行。
+
+**会不会哪天跑路 / 变成收费软件？**
+代码全在这儿，ABI 也没锁。最坏情况是作者不维护了，你自己 `node build-single.mjs` 出一个继续用。
+
+---
+
+## 分发与合规
+
+代码侧做到的事：
 
 - [x] 隐私政策：首启弹窗，同意前不初始化任何网络能力
 - [x] 权限最小化：定位/相机都是运行时申请，拒绝不影响主流程
@@ -315,14 +407,17 @@ node build-single.mjs --apk  # 打包时自动并进去
 - [x] 本机数据加密
 - [x] `targetSdk 34`
 
-还需要你自己办的（代码解决不了）：
+关于备案，说清楚一点：**这套东西不上架国内应用商店，所以没有 App 备案号**。
+按工信部 2023 年 105 号文的口径，备案约束的是「境内接入 + 境内分发平台」——
+这里既没有境内服务器（默认不联网，云端是自建的），也不通过应用商店分发，
+APK 直接挂在 GitHub Release 上。真要上架华为/小米/应用宝，那才需要 App 备案 + 软著，届时再说。
+
+想自己上架的话，还得办：
 
 - [ ] **软件著作权**：国内商店基本都要，版权中心 30 个工作日左右
-- [ ] **App 备案**：工信部要求，需要主体资质和已备案域名
+- [ ] **App 备案**：需要主体资质，个人主体只放行非经营性工具类
 - [ ] **隐私政策公网链接**：把 `docs/PRIVACY.md` 发布成网页，填到商店后台
 - [ ] **应用截图 / 描述 / 分类**：各商店格式不同，建议准备 3 套尺寸
-- [ ] **实名与资质**：个人开发者可选商店有限，企业主体更顺
-- [ ] **内容合规**：涉及 AI 生成内容，部分商店要求额外说明或备案
 
 ---
 
@@ -332,7 +427,7 @@ node build-single.mjs --apk  # 打包时自动并进去
 
 - 改动前先开 issue，说清「要解决什么」；
 - 不要提交 `cloud.config.local.js`、`signing.env`、任何 `*.keystore`；
-- 提交前跑 `node verify-pack.mjs`；
+- 提交前跑 `node tests/crypto.test.mjs` 和 `node verify-pack.mjs`；
 - 涉及数据的改动，必须考虑「老用户升级后数据还在不在」。
 
 安全问题和数据事故走 [SECURITY.md](SECURITY.md)，别开公开 issue。

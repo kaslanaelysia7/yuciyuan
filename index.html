@@ -54,9 +54,9 @@ if (location.protocol === 'file:') {
   /* 矮屏（小手机横屏、分屏）先别居中，让内容从顶上排，不然会被切掉 */
   @media (max-height:620px){ .login{justify-content:flex-start;padding-top:20px} }
   .login .logo{display:flex;flex-direction:column;align-items:center;gap:14px;margin-bottom:34px}
-  .login .mark{width:72px;height:72px;border-radius:24px;display:grid;place-items:center;
-    background:radial-gradient(120% 120% at 30% 20%,rgba(95,211,196,.32),rgba(11,18,25,.9));
-    border:1px solid rgba(95,211,196,.3);box-shadow:0 20px 50px -18px rgba(95,211,196,.5)}
+  .login .mark{width:76px;height:76px;border-radius:22px;overflow:hidden;
+    background:#fff;box-shadow:0 18px 44px -16px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+  .login .mark img{width:100%;height:100%;object-fit:cover;display:block}
   .login h1{margin:0;font-size:25px;font-weight:650;letter-spacing:-.3px}
   .login p{margin:0;font-size:13px;color:var(--text-3);text-align:center;line-height:1.6}
   .login .form{display:flex;flex-direction:column;gap:11px}
@@ -572,10 +572,7 @@ if (location.protocol === 'file:') {
     <div class="login">
       <div class="logo">
         <div class="mark">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#5FD3C4" stroke-width="1.6" stroke-linecap="round">
-            <path d="M21 11.5a8.4 8.4 0 01-9 8.4L7 22l1.2-3.4A8.4 8.4 0 1121 11.5z"/>
-            <path d="M8.6 11.5h.01M12 11.5h.01M15.4 11.5h.01" stroke-width="2.2"/>
-          </svg>
+          <img src="/icon-192.png" alt="">
         </div>
         <h1>鱼次元</h1>
         <p>账号在手，换台手机她还在</p>
@@ -625,10 +622,7 @@ if (location.protocol === 'file:') {
     <div class="login">
       <div class="logo">
         <div class="mark">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#5FD3C4" stroke-width="1.6" stroke-linecap="round">
-            <path d="M21 11.5a8.4 8.4 0 01-9 8.4L7 22l1.2-3.4A8.4 8.4 0 1121 11.5z"/>
-            <path d="M8.6 11.5h.01M12 11.5h.01M15.4 11.5h.01" stroke-width="2.2"/>
-          </svg>
+          <img src="/icon-192.png" alt="">
         </div>
         <h1>鱼次元</h1>
         <p>先说个名字<br>她就在这台手机上等你</p>

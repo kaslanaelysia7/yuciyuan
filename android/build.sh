@@ -19,7 +19,7 @@ OUT="${OUT:-$ROOT/鱼次元.apk}"
 
 # 找一套能用的 JDK + SDK
 if [ -z "${ANDROID_TOOLCHAIN:-}" ]; then
-  for c in "$HOME/android-toolchain" /d/dafeiyu/android-toolchain "$ROOT/.toolchain"; do
+  for c in "$HOME/android-toolchain" "$ROOT/.toolchain" "$ROOT/../android-toolchain"; do
     if [ -x "$c/jdk/bin/java" ] && [ -d "$c/sdk/build-tools" ]; then ANDROID_TOOLCHAIN="$c"; break; fi
   done
 fi
@@ -97,7 +97,7 @@ echo "[7/7] 签名"
 # 签名材料一律放在工程外：keystore、别名、口令都由 SIGNING_ENV 指向的文件提供。
 # 绝不在工程里自动生成密钥 —— 那会让每次打包换一把证书，老用户永远升不上来。
 if [ -z "${SIGNING_ENV:-}" ]; then
-  for c in "$HOME/.signing/signing.env" /d/dafeiyu/.signing/signing.env "$ROOT/.signing/signing.env"; do
+  for c in "$HOME/.signing/signing.env" "$ROOT/.signing/signing.env" "$ROOT/../.signing/signing.env"; do
     if [ -f "$c" ]; then SIGNING_ENV="$c"; break; fi
   done
 fi
