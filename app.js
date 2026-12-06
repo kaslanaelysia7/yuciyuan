@@ -3204,7 +3204,14 @@ async function bootSequence() {
 
 (async function startApp() {
   if (!privacyAgreed()) { showPrivacyGate(); return; }
-  await bootSequence();
+  try {
+    await bootSequence();
+  } catch (e) {
+    /* 启动链里任何一步炸了（迁移失败、云端超时、存储读不出来），
+       都不能把用户留在白屏上：退回登录页，至少还能再试一次 */
+    console.warn('[boot]', e);
+    try { go('login'); applyBg(); paintModelUI(); } catch { /* 忽略 */ }
+  }
 })();
 
 /* ================= PWA ================= */
