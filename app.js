@@ -24,17 +24,38 @@ function safeDel(key) {
 }
 
 /* ================= 角色 ================= */
-/* 内置两位；其余伙伴由主人自己加，名字/标签/人设都存在这台手机上 */
+/* 默认只放一位伙伴（小鲸鱼）；其余伙伴由用户自己加，名字/标签/人设都存在这台手机上 */
 const BASE_CHARS = {
   luo: {
-    id: 'luo', name: '小洛', tag: '小鲸鱼', accent: '#5FD3C4', state: '在听你说话',
+    id: 'luo', name: '小鲸鱼', tag: 'DeepSeek', accent: '#5FD3C4', state: '在听你说话',
     avatar: `<img src="/char-luo.png" alt="">`,
   },
+};
+/* 老版本内置过的第二位伙伴。新装的人看不到；老装机继续保留，
+   否则她的聊天记录会「看不见了」，等于第二次丢数据 */
+const LEGACY_CHARS = {
   fish: {
     id: 'fish', name: '大肥鱼', tag: '爱莉小鲸鱼', accent: '#7FB2FF', state: '懒得动，但在',
     avatar: `<img src="/char-fish.png" alt="">`,
   },
 };
+
+/* 首页给几位伙伴：首次启动时定一次，之后不再变 */
+const SOLO_KEY = 'yueliao.solo';
+let soloCache = null;
+function soloMode() {
+  if (soloCache !== null) return soloCache;
+  const v = safeGet(SOLO_KEY);
+  if (v === '0' || v === '1') { soloCache = v === '1'; return soloCache; }
+  /* 第一次跑这个版本：本机有痕迹就是老装机，什么都没有才是干净安装 */
+  const traces = ['yueliao.chars', 'yueliao.me', 'yueliao.conv.luo', 'yueliao.conv.fish'];
+  soloCache = !traces.some((k) => safeGet(k));
+  safeSet(SOLO_KEY, soloCache ? '1' : '0');
+  return soloCache;
+}
+function builtinChars() {
+  return soloMode() ? BASE_CHARS : { ...BASE_CHARS, ...LEGACY_CHARS };
+}
 const CHARS = {};
 const ACCENTS = ['#5FD3C4', '#7FB2FF', '#F2A7C3', '#E9C46A', '#9C8CF5', '#7ED9A7', '#EF9F76'];
 
@@ -54,10 +75,11 @@ function syncChars() {
   const prefs = charPrefs();
   Object.keys(CHARS).forEach((k) => { delete CHARS[k]; });
 
-  Object.keys(BASE_CHARS).forEach((id) => {
+  const builtins = builtinChars();
+  Object.keys(builtins).forEach((id) => {
     const p = prefs[id] || {};
     if (p.removed) return;
-    CHARS[id] = { ...BASE_CHARS[id] };
+    CHARS[id] = { ...builtins[id] };
     if (p.name) CHARS[id].name = p.name;
     if (p.tag) CHARS[id].tag = p.tag;
   });
@@ -345,7 +367,15 @@ function paintChrome() {
   const busy = Object.values(typingOf).filter(Boolean).length;
   $('#listSub').textContent = busy > 0
     ? '有人在打字…'
-    : (me ? `今天聊了 ${usage.turns} 轮${usage.limitTurns ? ` · 还剩 ${Math.max(0, usage.limitTurns - usage.turns)} 轮` : ''}` : '她们在自己的服务器上等你。');
+    : (me ? `今天聊了 ${usage.turns} 轮${usage.limitTurns ? ` · 还剩 ${Math.max(0, usage.limitTurns - usage.turns)} 轮` : ''}` : '她在这儿等你。');
+
+  /* 底部那条提示要跟着模式说话：本机模式说「只在这台手机」，连电脑才提内网 */
+  const tip = $('#quickTipText');
+  if (tip) {
+    tip.innerHTML = km
+      ? '<b>本机模式</b> —— 用你自己的 Key 跑，聊天记录只留在这台手机上。'
+      : '<b>直连模式</b> —— 跟着电脑上的她聊，数据全在你自己的机器里。';
+  }
 
   const ownerOnly = $('#ownerOnly');
   if (ownerOnly) ownerOnly.style.display = (owner && !km) ? '' : 'none';
@@ -780,16 +810,7 @@ function renderCards() {
         <div class="c-msg">${typingOf[c.id] ? '正在输入…' : previewOf(last)}</div>
       </div>
     </div>`;
-  }).join('') + `
-    <div class="card" style="--c:#8A9BAA;opacity:.5;cursor:default">
-      <div class="ava" style="--c:#8A9BAA">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#8A9BAA" stroke-width="1.7"><circle cx="9" cy="8" r="2.6"/><circle cx="16" cy="9" r="2.2"/><path d="M4 18c0-2.4 2.2-4.2 5-4.2s5 1.8 5 4.2M13.5 18c0-1.8 1.6-3.2 3.6-3.2"/></svg>
-      </div>
-      <div class="c-main">
-        <div class="c-top"><span class="c-name">锦依卫群</span><span class="tag" style="--c:#8A9BAA">规划中</span></div>
-        <div class="c-msg">群聊搬进 App，还在想怎么做才不乱。</div>
-      </div>
-    </div>`;
+  }).join('');
 
   box.querySelectorAll('[data-open]').forEach((el) => {
     el.onclick = (e) => { if (e.target.closest('[data-avapick]')) return; openChat(el.dataset.open); };
@@ -1214,11 +1235,12 @@ function renderAvaSettings() {
     </div>`;
   }).join('');
 
-  const removed = Object.keys(BASE_CHARS).filter((id) => prefs[id]?.removed);
+  const removed = Object.keys(builtinChars()).filter((id) => prefs[id]?.removed);
+  const removedNames = removed.map((id) => builtinChars()[id].name).join(' / ');
 
   box.innerHTML = rows
     + (keyMode() ? `<div class="item tap" id="addPartner"><span class="k" style="color:var(--c)">＋ 添加聊天伙伴</span><span class="v">›</span></div>` : '')
-    + (removed.length && keyMode() ? `<div class="item tap" id="restorePartners"><span class="k">恢复内置伙伴</span><span class="v">小洛 / 大肥鱼 ›</span></div>` : '');
+    + (removed.length && keyMode() ? `<div class="item tap" id="restorePartners"><span class="k">恢复内置伙伴</span><span class="v">${removedNames} ›</span></div>` : '');
 
   box.querySelectorAll('[data-editchar]').forEach((el) => {
     el.onclick = () => openCharSheet(el.dataset.editchar);
@@ -1230,7 +1252,7 @@ function renderAvaSettings() {
   const restoreBtn = $('#restorePartners');
   if (restoreBtn) restoreBtn.onclick = () => {
     const all = charPrefs();
-    Object.keys(BASE_CHARS).forEach((id) => { if (all[id]?.removed) delete all[id].removed; });
+    Object.keys(builtinChars()).forEach((id) => { if (all[id]?.removed) delete all[id].removed; });
     saveCharPrefs(all);
     syncChars();
     renderCards(); renderAvaSettings(); paintChrome();
@@ -1623,7 +1645,7 @@ async function maybeBirthday() {
       if (current === id) appendMsg(msg);
     }
     renderCards();
-    toast('今天是你的生日 —— 她们都记得');
+    toast('今天是你的生日 —— 她记得');
   } finally {
     bdayBusy = false;
   }
