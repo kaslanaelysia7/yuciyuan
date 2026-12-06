@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<script>
+/* 直接双击打开（file://）时，接口在本地服务上，页面本身没法请求。
+   这里自动转到服务地址，免得看到一个空壳子。 */
+if (location.protocol === 'file:') {
+  var target = 'http://localhost:3400/' + (location.hash || '');
+  try { location.replace(target); } catch (e) {}
+  document.write('<body style="margin:0;background:#0B1219;color:#96A6B5;font:14px/1.9 -apple-system,Segoe UI,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center"><div>正在打开鱼次元…<br><span style="color:#5FD3C4">若没有跳转，请手动访问 ' + target + '</span></div></body>');
+}
+</script>
+<meta name="theme-color" content="#0B1219" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>鱼次元 · 她们在这里</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<style>
+  :root{
+    --bg:#080D13;--app-bg:#0B1219;
+    --surface:#121C26;--surface-2:#18242F;
+    --line:rgba(255,255,255,.07);
+    --text:#E9F2F6;--text-2:#93A6B3;--text-3:#5F7280;
+    --accent:#5FD3C4;--radius:18px;
+    --safe-b:env(safe-area-inset-bottom,0px);
+    --safe-t:env(safe-area-inset-top,0px);
+    --bg-image:radial-gradient(120% 80% at 80% 0%, #16283A 0%, #0B1219 55%, #070B10 100%);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+    display:grid;place-items:center;overflow:hidden}
+  .app{position:relative;width:min(430px,100vw);height:min(932px,100vh);
+    background:var(--app-bg);background-image:var(--bg-image);background-size:cover;background-position:center;
+    overflow:hidden;display:flex;flex-direction:column;isolation:isolate;transition:background-image .3s ease}
+  @media (min-width:520px) and (min-height:700px){
+    .app{border-radius:34px;box-shadow:0 40px 100px -20px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.06)}
+  }
+  .view{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(14px);
+    transition:opacity .22s ease,transform .28s cubic-bezier(.2,.8,.2,1)}
+  .view.on{opacity:1;pointer-events:auto;transform:none;z-index:2}
+
+  /* ---------- 登录 ---------- */
+  .login{justify-content:center;padding:0 26px calc(var(--safe-b) + 40px)}
+  .login .logo{display:flex;flex-direction:column;align-items:center;gap:14px;margin-bottom:34px}
+  .login .mark{width:72px;height:72px;border-radius:24px;display:grid;place-items:center;
+    background:radial-gradient(120% 120% at 30% 20%,rgba(95,211,196,.32),rgba(11,18,25,.9));
+    border:1px solid rgba(95,211,196,.3);box-shadow:0 20px 50px -18px rgba(95,211,196,.5)}
+  .login h1{margin:0;font-size:25px;font-weight:650;letter-spacing:-.3px}
+  .login p{margin:0;font-size:13px;color:var(--text-3);text-align:center;line-height:1.6}
+  .login .form{display:flex;flex-direction:column;gap:11px}
+  .inp{display:flex;align-items:center;gap:10px;background:rgba(24,36,47,.92);border:1px solid var(--line);
+    border-radius:14px;padding:13px 15px;transition:border-color .2s}
+  .inp:focus-within{border-color:rgba(95,211,196,.5)}
+  .inp input{flex:1;background:none;border:none;outline:none;color:var(--text);font-size:15px;font-family:inherit;min-width:0}
+  .inp input::placeholder{color:var(--text-3)}
+  .lin{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;
+    padding:9px 11px;color:var(--text);font-size:12.5px;font-family:inherit;outline:none;min-width:0}
+  .lin:focus{border-color:rgba(95,211,196,.5)}
+  .lin::placeholder{color:var(--text-3)}
+  .btn{width:100%;padding:14px;border-radius:14px;border:none;font-size:15px;font-weight:600;font-family:inherit;
+    cursor:pointer;transition:.18s;letter-spacing:.3px}
+  .btn:active{transform:scale(.985)}
+  .btn.pri{background:linear-gradient(180deg,#6FE0D1,#48BFB0);color:#052A26;box-shadow:0 10px 28px -10px rgba(95,211,196,.7)}
+  .btn.ghost{background:rgba(255,255,255,.05);color:var(--text-2);border:1px solid var(--line);font-weight:500}
+  .or{display:flex;align-items:center;gap:12px;color:var(--text-3);font-size:11.5px;margin:6px 0}
+  .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+  .login .foot{margin-top:26px;font-size:11.5px;color:var(--text-3);text-align:center;line-height:1.7}
+  /* 署名水印：看得见的一行 + 看不见的零宽签名（复制页面会带走，用于取证） */
+  .cred{margin-top:16px;text-align:center;font-size:10.5px;letter-spacing:.18em;color:var(--text-3);opacity:.62;user-select:text}
+
+  /* ---------- 列表 ---------- */
+  .list-head{padding:calc(var(--safe-t) + 18px) 20px 8px;display:flex;align-items:flex-start;gap:12px}
+  .list-head .lt{flex:1}
+  .brand{display:flex;align-items:baseline;gap:8px}
+  .brand h1{margin:0;font-size:24px;font-weight:650;letter-spacing:-.4px}
+  .brand span{font-size:11.5px;color:var(--text-3);letter-spacing:.4px}
+  .list-sub{margin:5px 0 0;font-size:12.5px;color:var(--text-2)}
+  .me-chip{display:flex;align-items:center;gap:7px;padding:6px 11px 6px 7px;border-radius:20px;
+    background:rgba(255,255,255,.05);border:1px solid var(--line);cursor:pointer;flex:0 0 auto;margin-top:2px}
+  .me-chip .av{width:22px;height:22px;border-radius:50%;background:linear-gradient(140deg,#5FD3C4,#2E7F76);
+    display:grid;place-items:center;font-size:11px;font-weight:700;color:#052A26}
+  .me-chip span{font-size:12px;color:var(--text-2);max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  .cards{padding:12px 14px 0;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1}
+  .card{display:flex;gap:13px;align-items:flex-start;padding:14px;
+    background:linear-gradient(180deg,rgba(20,30,40,.82),rgba(14,22,30,.78));backdrop-filter:blur(12px);
+    border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;
+    transition:transform .16s ease,border-color .2s;position:relative;overflow:hidden}
+  .card:active{transform:scale(.985)}
+  .card::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c);opacity:.85}
+  .ava{width:52px;height:52px;border-radius:17px;flex:0 0 52px;display:grid;place-items:center;position:relative;
+    overflow:hidden;cursor:pointer;
+    background:radial-gradient(120% 120% at 30% 20%,color-mix(in srgb,var(--c) 40%,#0b1219),#0b1219);
+    border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+  .ava svg{width:30px;height:30px}
+  .ava img{width:100%;height:100%;object-fit:cover;display:block}
+  .ava .dot{position:absolute;right:-2px;bottom:-2px;width:13px;height:13px;border-radius:50%;background:var(--c);
+    border:2.5px solid #0E1620;box-shadow:0 0 10px var(--c)}
+  .c-main{flex:1;min-width:0}
+  .c-top{display:flex;align-items:center;gap:7px}
+  .c-name{font-size:16px;font-weight:600;letter-spacing:.2px}
+  .tag{font-size:10px;padding:2px 6px;border-radius:6px;background:color-mix(in srgb,var(--c) 16%,transparent);
+    color:var(--c);border:1px solid color-mix(in srgb,var(--c) 28%,transparent);letter-spacing:.3px}
+  .c-time{margin-left:auto;font-size:11px;color:var(--text-3)}
+  .c-msg{margin-top:5px;font-size:13.5px;color:var(--text-2);line-height:1.45;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .c-msg .act{color:var(--text-3);font-style:italic}
+
+  .quick{margin:12px 14px 0;padding:12px 14px;border:1px dashed rgba(255,255,255,.12);border-radius:16px;
+    display:flex;align-items:center;gap:10px;color:var(--text-3);font-size:12px;line-height:1.5;
+    background:rgba(10,16,22,.4);backdrop-filter:blur(8px)}
+  .quick b{color:var(--text-2);font-weight:500}
+
+  .tabbar{display:flex;padding:11px 0 calc(9px + var(--safe-b));border-top:1px solid var(--line);
+    background:rgba(8,13,19,.72);backdrop-filter:blur(14px)}
+  .tab{flex:1;display:grid;place-items:center;gap:4px;color:var(--text-3);font-size:10.5px;cursor:pointer;position:relative}
+  .tab.on{color:var(--accent)}
+  .tab svg{width:20px;height:20px}
+
+  /* ---------- 聊天 ---------- */
+  .chat-head{display:flex;align-items:center;gap:11px;padding:calc(var(--safe-t) + 10px) 14px 10px;
+    border-bottom:1px solid var(--line);background:rgba(11,18,25,.72);backdrop-filter:blur(18px);z-index:3}
+  .back{width:32px;height:32px;display:grid;place-items:center;border-radius:10px;cursor:pointer;color:var(--text-2);flex:0 0 32px}
+  .back:active{background:rgba(255,255,255,.06)}
+  .chat-head .ava{width:38px;height:38px;flex:0 0 38px;border-radius:12px}
+  .chat-head .ava svg{width:23px;height:23px}
+  .chat-head .ava .dot{width:11px;height:11px;border-width:2px}
+  .h-main{flex:1;min-width:0}
+  .h-name{font-size:15.5px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .h-state{font-size:11.5px;color:var(--text-3);margin-top:2px;display:flex;align-items:center;gap:5px}
+  .h-state i{width:5px;height:5px;border-radius:50%;background:var(--accent);display:inline-block}
+  .icon-btn{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;color:var(--text-2);cursor:pointer}
+  .icon-btn:active{background:rgba(255,255,255,.06)}
+
+  .stream{flex:1;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:12px;
+    scrollbar-width:none;position:relative}
+  .stream::-webkit-scrollbar{display:none}
+  .glow{position:absolute;right:-70px;bottom:40px;width:280px;height:280px;border-radius:50%;
+    background:radial-gradient(circle,color-mix(in srgb,var(--c) 24%,transparent),transparent 66%);
+    filter:blur(30px);opacity:.5;pointer-events:none;z-index:0;animation:breath 7s ease-in-out infinite}
+  @keyframes breath{0%,100%{transform:scale(1);opacity:.4}50%{transform:scale(1.09);opacity:.62}}
+  .dayline{align-self:center;font-size:10.5px;color:var(--text-2);background:rgba(8,13,19,.55);
+    backdrop-filter:blur(6px);padding:3px 10px;border-radius:9px;letter-spacing:.4px}
+  .row{display:flex;gap:9px;align-items:flex-end;max-width:86%;position:relative;z-index:1;
+    animation:rise .26s cubic-bezier(.2,.9,.3,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+  .row.me{align-self:flex-end;flex-direction:row-reverse}
+  .row .mini{width:30px;height:30px;border-radius:10px;flex:0 0 30px;display:grid;place-items:center;overflow:hidden;
+    background:radial-gradient(120% 120% at 30% 20%,color-mix(in srgb,var(--c) 34%,#0b1219),#0b1219);
+    border:1px solid color-mix(in srgb,var(--c) 26%,transparent)}
+  .row .mini svg{width:17px;height:17px}
+  .row .mini img{width:100%;height:100%;object-fit:cover;display:block}
+  .row .mini.me{--c:#607585}
+  .bubble{padding:9px 13px;border-radius:16px;font-size:14.5px;line-height:1.6;letter-spacing:.1px;
+    background:rgba(18,28,38,.94);border:1px solid var(--line);border-bottom-left-radius:5px;
+    word-break:break-word;position:relative;backdrop-filter:blur(8px)}
+  .row.me .bubble{background:linear-gradient(180deg,color-mix(in srgb,var(--c) 92%,#000),color-mix(in srgb,var(--c) 74%,#000));
+    color:#04211F;border:none;border-bottom-left-radius:16px;border-bottom-right-radius:5px;font-weight:500;backdrop-filter:none}
+  .act{color:var(--text-3);font-style:italic;font-size:13.5px}
+  .voice{display:flex;align-items:center;gap:10px;padding:10px 14px 10px 11px;min-width:150px;cursor:pointer}
+  .voice .play{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:0 0 26px;
+    background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+  .wave{display:flex;align-items:center;gap:2.5px;height:20px;flex:1}
+  .wave i{width:2.5px;border-radius:2px;background:color-mix(in srgb,var(--c) 70%,transparent);opacity:.75}
+  .vtime{font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums}
+  .voice.playing .wave i{animation:wave .9s ease-in-out infinite}
+  .voice.playing .wave i:nth-child(2n){animation-delay:.12s}
+  .voice.playing .wave i:nth-child(3n){animation-delay:.24s}
+  @keyframes wave{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1.15)}}
+  .sticker{padding:7px;border-radius:16px;background:rgba(18,28,38,.9);border:1px solid var(--line);
+    display:flex;flex-direction:column;gap:4px;align-items:center;backdrop-filter:blur(8px)}
+  .sticker .ph{width:88px;height:88px;border-radius:11px;display:grid;place-items:center;font-size:38px;
+    background:linear-gradient(150deg,rgba(255,255,255,.07),rgba(255,255,255,.02));overflow:hidden}
+  .sticker .ph img{width:100%;height:100%;object-fit:contain}
+  .sticker small{font-size:9.5px;color:var(--text-3);letter-spacing:.4px}
+  .typing{display:flex;gap:4px;padding:13px 15px}
+  .typing i{width:6px;height:6px;border-radius:50%;background:var(--text-3);animation:blink 1.3s infinite}
+  .typing i:nth-child(2){animation-delay:.18s}
+  .typing i:nth-child(3){animation-delay:.36s}
+  @keyframes blink{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
+  .composer{padding:9px 12px calc(9px + var(--safe-b));border-top:1px solid var(--line);
+    background:rgba(11,18,25,.86);backdrop-filter:blur(18px);z-index:3}
+  .cbar{display:flex;align-items:flex-end;gap:8px}
+  .field{flex:1;display:flex;align-items:center;gap:8px;background:rgba(24,36,47,.95);border:1px solid var(--line);
+    border-radius:21px;padding:7px 12px;min-height:40px}
+  .field input{flex:1;background:none;border:none;outline:none;color:var(--text);font-size:14.5px;
+    font-family:inherit;padding:3px 0;min-width:0}
+  .field input::placeholder{color:var(--text-3)}
+  .round{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;cursor:pointer;
+    border:1px solid var(--line);background:rgba(24,36,47,.95);color:var(--text-2);transition:.18s}
+  .round.primary{background:var(--c);border-color:transparent;color:#04211F;box-shadow:0 6px 18px -6px var(--c)}
+  .round:active{transform:scale(.94)}
+
+  /* ---------- 打卡 ---------- */
+  .ck-head{padding:calc(var(--safe-t) + 16px) 20px 6px;display:flex;align-items:flex-end;gap:12px}
+  .ck-head h2{margin:0;font-size:20px;font-weight:650;letter-spacing:-.2px}
+  .ck-head p{margin:4px 0 0;font-size:12px;color:var(--text-3)}
+  .ck-count{margin-left:auto;text-align:right;line-height:1.1}
+  .ck-count b{font-size:22px;font-weight:650;color:var(--accent);letter-spacing:-.5px}
+  .ck-count span{display:block;font-size:10.5px;color:var(--text-3);margin-top:2px}
+
+  .ck-map-wrap{position:relative;margin:12px 14px 0;height:188px;border-radius:18px;overflow:hidden;
+    border:1px solid var(--line);background:#0C151D;flex:0 0 188px}
+  #ckMap{position:absolute;inset:0}
+  .ck-mask{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;
+    background:radial-gradient(120% 120% at 30% 10%,rgba(95,211,196,.12),rgba(9,15,21,.96) 70%);
+    text-align:center;padding:16px}
+  .ck-mask .t{font-size:13.5px;color:var(--text);font-weight:600}
+  .ck-mask .s{font-size:11.5px;color:var(--text-3);line-height:1.6;max-width:230px}
+  .ck-mask .mini-btn{margin-top:2px}
+  .ck-locate{position:absolute;left:10px;bottom:10px;display:flex;align-items:center;gap:6px;
+    padding:6px 10px;border-radius:20px;background:rgba(6,11,16,.8);backdrop-filter:blur(8px);
+    border:1px solid var(--line);font-size:11px;color:var(--text-2);max-width:calc(100% - 20px);
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ck-locate i{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 6px;box-shadow:0 0 8px var(--accent)}
+
+  .ck-near{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 0;scrollbar-width:none;flex:0 0 auto}
+  .ck-near::-webkit-scrollbar{display:none}
+  .ck-chip{flex:0 0 auto;padding:7px 12px;border-radius:12px;background:rgba(255,255,255,.05);
+    border:1px solid var(--line);font-size:12px;color:var(--text-2);cursor:pointer;display:flex;gap:6px;align-items:center}
+  .ck-chip b{font-weight:500;color:var(--text)}
+  .ck-chip span{font-size:10.5px;color:var(--text-3)}
+  .ck-chip.on{border-color:rgba(95,211,196,.5);background:rgba(95,211,196,.12)}
+
+  .ck-go{margin:12px 14px 0;padding:14px 16px;border-radius:18px;display:flex;align-items:center;gap:12px;
+    background:linear-gradient(180deg,rgba(111,224,209,.16),rgba(95,211,196,.07));
+    border:1px solid rgba(95,211,196,.28);cursor:pointer;transition:transform .16s;flex:0 0 auto}
+  .ck-go:active{transform:scale(.985)}
+  .ck-go .ic{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:0 0 36px;
+    background:rgba(95,211,196,.16);color:var(--accent)}
+  .ck-go b{display:block;font-size:14.5px;font-weight:600}
+  .ck-go i{display:block;font-style:normal;font-size:11.5px;color:var(--text-3);margin-top:3px;
+    max-width:215px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ck-go .more{margin-left:auto;color:var(--text-3);font-size:18px}
+
+  .ck-album{flex:1;overflow-y:auto;padding:16px 14px calc(16px + var(--safe-b));scrollbar-width:none;min-height:0}
+  .ck-album::-webkit-scrollbar{display:none}
+  .ck-album-head{display:flex;align-items:baseline;gap:8px;margin:0 4px 10px}
+  .ck-album-head span{font-size:12.5px;color:var(--text-2);font-weight:600;letter-spacing:.4px}
+  .ck-album-head i{font-style:normal;font-size:11px;color:var(--text-3)}
+  .ck-list{display:flex;flex-direction:column;gap:10px}
+  .ck-item{display:flex;gap:12px;padding:10px;border-radius:16px;background:rgba(18,28,38,.82);
+    border:1px solid var(--line);cursor:pointer;transition:transform .14s}
+  .ck-item:active{transform:scale(.99)}
+  .ck-thumb{width:62px;height:62px;border-radius:12px;overflow:hidden;flex:0 0 62px;background:#0C151D;
+    display:grid;place-items:center;color:var(--text-3);font-size:18px}
+  .ck-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .ck-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;justify-content:center}
+  .ck-p{font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px;min-width:0}
+  .ck-p .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ck-p em{font-style:normal;font-size:10px;color:var(--text-3);font-weight:400;flex:0 0 auto}
+  .ck-note{font-size:12px;color:var(--text-2);line-height:1.45;display:-webkit-box;
+    -webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+  .ck-rep{font-size:11.5px;color:var(--accent);line-height:1.5;display:-webkit-box;
+    -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ck-rep.pending{color:var(--text-3);font-style:italic}
+  .ck-empty{text-align:center;padding:26px 20px;color:var(--text-3);font-size:12px;line-height:1.9}
+  .ck-empty b{display:block;color:var(--text-2);font-size:13px;margin-bottom:4px}
+
+  /* 打卡编辑弹层 */
+  .ck-photo{position:relative;margin:6px 20px 0;height:186px;border-radius:16px;overflow:hidden;
+    background:rgba(255,255,255,.04);border:1px dashed rgba(255,255,255,.14);display:grid;place-items:center;cursor:pointer}
+  .ck-photo.has{border-style:solid;border-color:var(--line)}
+  .ck-photo img{width:100%;height:100%;object-fit:cover;display:block}
+  .ck-photo .tip{font-size:12px;color:var(--text-3);text-align:center;line-height:1.8;pointer-events:none}
+  .ck-photo .tip b{display:block;color:var(--text-2);font-size:13px;margin-bottom:2px}
+  .ck-photo .re{position:absolute;right:10px;bottom:10px;padding:5px 10px;border-radius:10px;
+    background:rgba(6,11,16,.74);backdrop-filter:blur(6px);font-size:11px;color:var(--text-2);border:1px solid var(--line)}
+  .ck-place{margin:14px 20px 0;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+  .ck-place .n{font-size:14px;font-weight:600;display:flex;align-items:center;gap:7px}
+  .ck-place .n i{width:6px;height:6px;border-radius:50%;background:var(--accent);flex:0 0 6px}
+  .ck-place .s{font-size:11px;color:var(--text-3);margin-top:4px}
+  .ck-chars{display:flex;gap:8px;flex-wrap:wrap;margin:12px 20px 0}
+  .ck-c{display:flex;align-items:center;gap:6px;padding:6px 11px 6px 6px;border-radius:20px;
+    background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:12px;color:var(--text-2);cursor:pointer}
+  .ck-c .av{width:20px;height:20px;border-radius:50%;overflow:hidden;display:grid;place-items:center;
+    font-size:10px;font-weight:700;color:#052A26;background:linear-gradient(140deg,#5FD3C4,#2E7F76)}
+  .ck-c .av img{width:100%;height:100%;object-fit:cover}
+  .ck-c .av svg{width:13px;height:13px}
+  .ck-c.on{border-color:rgba(95,211,196,.5);background:rgba(95,211,196,.12);color:var(--text)}
+
+  /* 取景框 */
+  .cam{position:absolute;inset:0;z-index:40;background:#000;display:none;flex-direction:column}
+  .cam.on{display:flex}
+  .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .cam-top{position:relative;z-index:2;display:flex;align-items:center;padding:calc(var(--safe-t) + 14px) 18px 0;gap:12px}
+  .cam-x{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:rgba(0,0,0,.45);backdrop-filter:blur(8px);color:#fff;font-size:15px;cursor:pointer}
+  .cam-hint{flex:1;text-align:center;font-size:12px;color:rgba(255,255,255,.75);padding-right:46px}
+  .cam-guide{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:230px;height:230px;
+    border-radius:26px;border:1px solid rgba(255,255,255,.22);pointer-events:none}
+  .cam-bot{position:relative;z-index:2;margin-top:auto;padding:18px 28px calc(28px + var(--safe-b));
+    display:flex;align-items:center;justify-content:space-between;
+    background:linear-gradient(180deg,transparent,rgba(0,0,0,.75) 45%)}
+  .cam-shutter{width:68px;height:68px;border-radius:50%;background:#fff;border:4px solid rgba(255,255,255,.35);
+    box-shadow:0 0 0 3px rgba(0,0,0,.25);cursor:pointer;transition:transform .12s}
+  .cam-shutter:active{transform:scale(.92)}
+  .cam-mini{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;
+    background:rgba(255,255,255,.14);backdrop-filter:blur(8px);color:#fff;font-size:11px;cursor:pointer;text-align:center;line-height:1.2}
+
+  /* 看大图 */
+  .ck-view{position:absolute;inset:0;z-index:45;background:rgba(4,7,10,.96);display:none;flex-direction:column}
+  .ck-view.on{display:flex}
+  .ck-view .bar{display:flex;align-items:center;gap:10px;padding:calc(var(--safe-t) + 14px) 16px 8px;
+    color:var(--text-2);font-size:12.5px}
+  .ck-view .bar .sp{flex:1}
+  .ck-view .bar .del{color:#FF8080;padding:4px 8px}
+  .ck-view .ph{flex:1;min-height:0;display:grid;place-items:center;background:#000}
+  .ck-view .ph img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+  .ck-view .meta{padding:12px 18px calc(18px + var(--safe-b));font-size:12.5px;color:var(--text-2);line-height:1.7;
+    max-height:34%;overflow-y:auto}
+  .ck-view .meta b{color:var(--text);font-size:14.5px;display:block;margin-bottom:4px}
+  .ck-view .meta .rp{color:var(--accent);margin-top:6px}
+
+  /* ---------- 表情面板 ---------- */
+  .sheet{position:absolute;inset:0;z-index:20;pointer-events:none}
+  .sheet.on{pointer-events:auto}
+  .sheet .mask{position:absolute;inset:0;background:rgba(4,8,12,.55);opacity:0;transition:opacity .24s}
+  .sheet.on .mask{opacity:1}
+  .sheet .body{position:absolute;left:0;right:0;bottom:0;max-height:64%;background:#0F1922;border-radius:22px 22px 0 0;
+    border-top:1px solid var(--line);padding:8px 14px calc(14px + var(--safe-b));
+    transform:translateY(102%);transition:transform .32s cubic-bezier(.2,.85,.25,1);display:flex;flex-direction:column}
+  .sheet.on .body{transform:none}
+  .grab{width:36px;height:4px;border-radius:3px;background:rgba(255,255,255,.16);margin:6px auto 4px}
+  .sheet-head{display:flex;align-items:center;padding:8px 2px 12px}
+  .sheet-head b{font-size:14px;font-weight:600}
+  .sheet-head .sp{flex:1}
+  .mini-btn{font-size:12px;color:var(--text-2);padding:5px 10px;border-radius:9px;
+    background:rgba(255,255,255,.06);cursor:pointer;border:1px solid var(--line)}
+  .mini-btn.act{color:var(--c);border-color:color-mix(in srgb,var(--c) 40%,transparent);
+    background:color-mix(in srgb,var(--c) 12%,transparent)}
+  .sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;overflow-y:auto;padding:2px 2px 6px}
+  .stile{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;cursor:pointer;
+    background:rgba(255,255,255,.045);border:1px solid var(--line);display:grid;place-items:center;font-size:30px;
+    transition:transform .14s}
+  .stile:active{transform:scale(.94)}
+  .stile img{width:100%;height:100%;object-fit:contain;background:rgba(0,0,0,.12)}
+  .stile.add{border-style:dashed;color:var(--text-3);font-size:24px;background:none}
+  .stile .del{position:absolute;top:2px;right:2px;width:19px;height:19px;border-radius:50%;
+    background:rgba(255,80,80,.92);color:#fff;font-size:12px;display:none;place-items:center;line-height:1;font-weight:700}
+  .sgrid.manage .stile .del{display:grid}
+  .sheet-tip{font-size:11px;color:var(--text-3);text-align:center;padding-top:10px}
+
+  /* ---------- 设置 ---------- */
+  .set-head{padding:calc(var(--safe-t) + 16px) 20px 6px;display:flex;align-items:center;gap:12px}
+  .set-head h2{margin:0;font-size:19px;font-weight:600}
+  .set-body{flex:1;overflow-y:auto;padding-bottom:calc(20px + var(--safe-b));scrollbar-width:none}
+  .set-body::-webkit-scrollbar{display:none}
+  .group{margin:0 14px;background:rgba(18,28,38,.85);backdrop-filter:blur(12px);border:1px solid var(--line);
+    border-radius:16px;overflow:hidden}
+  .g-title{font-size:11px;color:var(--text-3);letter-spacing:.8px;margin:20px 20px 8px;text-transform:uppercase}
+  .item{display:flex;align-items:center;gap:12px;padding:13px 16px;border-bottom:1px solid var(--line);font-size:14px}
+  .item:last-child{border-bottom:none}
+  .item.tap{cursor:pointer}
+  .item.tap:active{background:rgba(255,255,255,.04)}
+  .item .k{flex:1}
+  .item .v{font-size:13px;color:var(--text-3)}
+  .item .sava{width:34px;height:34px;border-radius:11px;overflow:hidden;flex:0 0 34px;display:grid;place-items:center;
+    background:rgba(255,255,255,.06);border:1px solid var(--line)}
+  .item .sava img{width:100%;height:100%;object-fit:cover}
+  .item .sava svg{width:20px;height:20px}
+  .switch{width:44px;height:26px;border-radius:20px;background:rgba(255,255,255,.1);position:relative;cursor:pointer;
+    transition:.2s;flex:0 0 44px}
+  .switch.on{background:var(--accent)}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+    background:#fff;transition:.2s}
+  .switch.on::after{left:21px}
+  .bg-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;padding:2px 16px 16px}
+  .swatch{aspect-ratio:1;border-radius:13px;cursor:pointer;border:2px solid transparent;position:relative;
+    background-size:cover;background-position:center;transition:transform .14s}
+  .swatch:active{transform:scale(.94)}
+  .swatch.sel{border-color:var(--accent);box-shadow:0 0 0 3px rgba(95,211,196,.16)}
+  .swatch.upload{display:grid;place-items:center;background:none;border:1px dashed rgba(255,255,255,.2);
+    color:var(--text-3);font-size:20px}
+  .swatch .nm{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:9px;color:#fff;
+    text-shadow:0 1px 3px rgba(0,0,0,.9);letter-spacing:.3px}
+  .hint{margin:16px 20px 0;font-size:11.5px;color:var(--text-3);line-height:1.65}
+  .danger{color:#FF8E8E}
+
+  /* ---------- 生日 ---------- */
+  .bday-pick{display:flex;gap:8px;padding:11px 14px}
+  .bday-pick .sel{flex:1;min-width:0;appearance:none;-webkit-appearance:none;
+    background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;
+    color:var(--text);font-family:inherit;font-size:14px;padding:10px 4px;text-align:center;
+    background-image:none;outline:none}
+  .bday-pick .sel:focus{border-color:rgba(255,255,255,.28)}
+  .bubble.bday{border-color:rgba(233,196,106,.42);
+    background:linear-gradient(180deg,rgba(233,196,106,.11),rgba(233,196,106,.03))}
+
+  /* ---------- 管理台 ---------- */
+  .adm-head{padding:calc(var(--safe-t) + 16px) 20px 4px}
+  .adm-head .t{display:flex;align-items:center;gap:9px}
+  .adm-head h2{margin:0;font-size:20px;font-weight:650}
+  .crown{font-size:10px;padding:3px 8px;border-radius:8px;background:rgba(255,196,84,.14);color:#FFC454;
+    border:1px solid rgba(255,196,84,.3);letter-spacing:.4px}
+  .adm-head p{margin:5px 0 0;font-size:12px;color:var(--text-3)}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:14px 14px 0}
+  .stat{background:rgba(18,28,38,.85);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;
+    padding:12px 11px}
+  .stat .n{font-size:20px;font-weight:650;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .stat .l{font-size:10.5px;color:var(--text-3);margin-top:3px;letter-spacing:.3px}
+  .stat.warn .n{color:#FFC454}
+  .urow{display:flex;align-items:center;gap:11px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .urow:last-child{border-bottom:none}
+  .urow .uav{width:36px;height:36px;border-radius:12px;flex:0 0 36px;display:grid;place-items:center;
+    font-size:14px;font-weight:700;color:#06211E;background:linear-gradient(140deg,#5FD3C4,#2E7F76)}
+  .urow .uav.g{background:linear-gradient(140deg,#7FB2FF,#3F6BA8);color:#06203F}
+  .urow .uav.d{background:linear-gradient(140deg,#8A9BAA,#4A5A66);color:#0E1A20}
+  .urow .ui{flex:1;min-width:0}
+  .urow .un{font-size:14px;font-weight:550;display:flex;align-items:center;gap:6px}
+  .urow .un em{font-style:normal;font-size:9.5px;padding:1.5px 6px;border-radius:5px;
+    background:rgba(255,196,84,.14);color:#FFC454;border:1px solid rgba(255,196,84,.26)}
+  .urow .um{font-size:11px;color:var(--text-3);margin-top:3px;font-variant-numeric:tabular-nums}
+  .urow .um b{color:var(--text-2);font-weight:500}
+  .urow.off{opacity:.45}
+  .seg{display:flex;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:2px}
+  .seg span{font-size:11.5px;padding:4px 9px;border-radius:8px;color:var(--text-3);cursor:pointer;transition:.16s}
+  .seg span.on{background:rgba(95,211,196,.16);color:var(--accent)}
+  .code-box{margin:0 14px;padding:15px;border-radius:16px;border:1px dashed rgba(95,211,196,.32);
+    background:rgba(95,211,196,.05);display:flex;align-items:center;gap:12px}
+  .code-box .cd{font-family:ui-monospace,Menlo,monospace;font-size:21px;font-weight:650;letter-spacing:5px;color:var(--accent)}
+  .code-box .ci{flex:1;font-size:11px;color:var(--text-3);line-height:1.5}
+
+  /* 她的驻场形象：webm 是黑底，用 screen 混合吃掉黑底，深色背景上就像人站在那儿 */
+  .pet{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;pointer-events:none;transition:opacity .45s ease,transform .45s ease;z-index:0}
+  .pet.off{opacity:0;transform:scale(.94)}
+  .pet video{width:min(80%,330px);mix-blend-mode:screen;filter:saturate(1.06) contrast(1.02)}
+  .pet-tip{font-size:12.5px;color:var(--text-3);letter-spacing:.08em}
+  .pet-face{display:flex;align-items:center;justify-content:center;
+    width:min(56%,200px);aspect-ratio:1;border-radius:50%;overflow:hidden;
+    background:radial-gradient(120% 120% at 30% 20%,color-mix(in srgb,var(--c) 34%,#0b1219),#0b1219);
+    border:1px solid color-mix(in srgb,var(--c) 38%,transparent);
+    box-shadow:0 18px 50px color-mix(in srgb,var(--c) 18%,transparent)}
+  .pet-face img{width:100%;height:100%;object-fit:cover;display:block}
+  .pet-face .ini{font-size:60px;font-weight:600;color:color-mix(in srgb,var(--c) 70%,#ffffff);line-height:1}
+
+  /* ---- 模型面板 ---- */
+  .sheet.tall .body{max-height:90%}
+  .ms-body{overflow-y:auto;min-height:0;padding-bottom:10px}
+
+  /* ---------- 建议信箱 ---------- */
+  .fb-kinds{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+  .fb-k{font-size:12px;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,.05);
+    color:var(--text-2);cursor:pointer;transition:.18s}
+  .fb-k.on{background:rgba(95,211,196,.16);color:#5FD3C4}
+  .fb-sub{font-size:11px;color:var(--text-3)}
+  #fbList{overflow-y:auto;-webkit-overflow-scrolling:touch}
+  #fbNew{color:#5FD3C4;font-weight:600;margin-right:4px}
+  .fb-item{padding:13px 0;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer}
+  .fb-item:last-child{border-bottom:none}
+  .fb-h{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-3)}
+  .fb-tag{font-size:10px;padding:2px 7px;border-radius:6px;background:rgba(95,211,196,.13);color:#5FD3C4}
+  .fb-tag.bug{background:rgba(255,142,142,.13);color:#FF8E8E}
+  .fb-dot{width:6px;height:6px;border-radius:50%;background:#5FD3C4;box-shadow:0 0 8px rgba(95,211,196,.7)}
+  .fb-t{font-size:13px;line-height:1.65;color:var(--text);margin:7px 0 0;white-space:pre-wrap;word-break:break-word}
+  .fb-item.new .fb-t{color:#fff}
+  .fb-who{font-size:11px;color:var(--text-3);margin-top:7px;word-break:break-all}
+  .fb-empty{text-align:center;color:var(--text-3);font-size:12px;line-height:1.9;padding:46px 0}
+  .item .k em{display:block;font-style:normal;font-size:11.5px;color:var(--text-3);margin-top:4px;line-height:1.5}
+  .mfield{margin:10px 12px}
+  /* 写信框：textarea 不吃 input 那套样式，单独给一遍，否则会露出浏览器默认白底 */
+  .inp.ta{align-items:stretch;padding-top:11px;padding-bottom:11px}
+  .inp textarea{flex:1;width:100%;background:transparent;border:none;outline:none;color:var(--text);
+    font-size:14px;font-family:inherit;line-height:1.65;resize:none;min-height:104px;padding:0}
+  .inp textarea::placeholder{color:var(--text-3)}
+  .opt{display:flex;align-items:center;gap:10px;padding:13px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+  .opt:last-child{border-bottom:none}
+  .opt .dot{width:16px;height:16px;border-radius:50%;border:1.6px solid rgba(255,255,255,.22);flex:0 0 16px;position:relative}
+  .opt.on .dot{border-color:var(--c)}
+  .opt.on .dot::after{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--c)}
+  .opt .nm{font-size:14px}
+  .opt .sub{font-size:11.5px;color:var(--text-3);margin-left:auto}
+  .mopt{display:flex;align-items:center;gap:11px;padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+  .mopt:last-child{border-bottom:none}
+  .mopt:active{background:rgba(255,255,255,.04)}
+  .mopt .m-dot{width:17px;height:17px;border-radius:50%;border:1.6px solid rgba(255,255,255,.22);flex:0 0 17px;position:relative}
+  .mopt.on .m-dot{border-color:var(--c)}
+  .mopt.on .m-dot::after{content:'';position:absolute;inset:3px;border-radius:50%;background:var(--c)}
+  .mopt .m-main{flex:1;min-width:0}
+  .mopt .m-nm{font-size:14px;display:flex;align-items:center;gap:7px}
+  .mopt .m-tag{font-size:9.5px;padding:1.5px 6px;border-radius:5px;color:var(--c);
+    background:color-mix(in srgb,var(--c) 15%,transparent);letter-spacing:.3px}
+  .mopt .m-sub{font-size:11.5px;color:var(--text-3);margin-top:4px;line-height:1.5}
+  .mopt .m-price{font-size:10.5px;color:var(--text-3);text-align:right;line-height:1.5;white-space:nowrap}
+  .item .v.bal-big{font-size:21px;font-weight:600;letter-spacing:.5px;color:var(--text)}
+  .item .v.bal-big.low{color:#FF8E8E}
+  .keyin{margin-top:18px;text-align:center;font-size:12.5px;color:var(--text-3);cursor:pointer;line-height:1.6}
+  #testBtn{margin:16px 0 8px}
+  .acc-seg{margin:0 0 14px;background:rgba(255,255,255,.05)}
+  .acc-seg span{flex:1;text-align:center;padding:7px 0;font-size:13px}
+  #accHint{max-width:300px;margin:14px auto 0;text-align:center}
+  #accHint.bad{color:#FF8E8E}
+  #accHint.ok{color:var(--accent)}
+  #accSkip{text-align:center;margin-top:14px}
+
+  /* ---- 角色资料 ---- */
+  .cs-head{display:flex;align-items:center;gap:14px;margin:6px 20px 4px}
+  .cs-ava{width:72px;height:72px;border-radius:22px;overflow:hidden;flex:0 0 72px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);display:grid;place-items:center}
+  .cs-ava img{width:100%;height:100%;object-fit:cover}
+  .cs-ava svg{width:32px;height:32px}
+  .cs-tip{font-size:11.5px;color:var(--text-3);line-height:1.7}
+  .cs-ta{width:100%;min-height:220px;resize:vertical;background:none;border:none;outline:none;
+    color:var(--text);font-size:13.5px;line-height:1.75;font-family:inherit;padding:12px 14px;box-sizing:border-box}
+  .ava .ini,.sava .ini,.mini .ini,.cs-ava .ini{font-size:18px;font-weight:700;color:var(--text);letter-spacing:0}
+  .cs-ava .ini{font-size:26px;color:var(--text-3)}
+  .cs-ta.sm{min-height:118px}
+  .item.mem{align-items:flex-start;gap:10px}
+  .item.mem .mem-t{font-size:13px;line-height:1.62;color:var(--text-2);flex:1;min-width:0;word-break:break-word}
+  .item.mem .mini-btn{flex:0 0 auto;margin-top:1px}
+  #charSheet .g-title{display:flex;align-items:center;justify-content:space-between}
+  .g-act{color:var(--c);font-size:11.5px;letter-spacing:0;text-transform:none;cursor:pointer;padding:2px 4px}
+
+  /* ---- 连接自测 ---- */
+  .probe{text-align:center;font-size:12.5px;color:var(--text-3);margin:8px 0 6px;
+    cursor:pointer;line-height:1.6;letter-spacing:.02em;transition:color .2s}
+  .probe.ok{color:var(--c)}
+  .probe.bad{color:#FF8F8F}
+  .probe svg{vertical-align:-3px;margin-right:4px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ============ 登录 ============ -->
+  <!-- ============ 账号 ============ -->
+  <section class="view" data-view="account">
+    <div class="login">
+      <div class="logo">
+        <div class="mark">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#5FD3C4" stroke-width="1.6" stroke-linecap="round">
+            <path d="M21 11.5a8.4 8.4 0 01-9 8.4L7 22l1.2-3.4A8.4 8.4 0 1121 11.5z"/>
+            <path d="M8.6 11.5h.01M12 11.5h.01M15.4 11.5h.01" stroke-width="2.2"/>
+          </svg>
+        </div>
+        <h1>鱼次元</h1>
+        <p>账号在手，换台手机她还在</p>
+      </div>
+
+      <div class="seg acc-seg">
+        <span data-acctab="login" class="on">登录</span>
+        <span data-acctab="reg">注册</span>
+      </div>
+
+      <div class="form" id="accLogin">
+        <div class="inp">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><path d="M3.5 6.5h17v11h-17z"/><path d="M4 7l8 6 8-6"/></svg>
+          <input id="accEmail" type="email" placeholder="邮箱" autocomplete="username" autocapitalize="off" spellcheck="false" />
+        </div>
+        <div class="inp">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="2.4"/><path d="M8 10V7.5a4 4 0 018 0V10"/></svg>
+          <input id="accPass" type="password" placeholder="密码" autocomplete="current-password" />
+        </div>
+        <button class="btn pri" id="accLoginBtn">登 录</button>
+      </div>
+
+      <div class="form" id="accReg" hidden>
+        <div class="inp">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><path d="M3.5 6.5h17v11h-17z"/><path d="M4 7l8 6 8-6"/></svg>
+          <input id="regEmail" type="email" placeholder="邮箱" autocomplete="username" autocapitalize="off" spellcheck="false" />
+        </div>
+        <div class="inp">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><path d="M6 4h12v16H6z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+          <input id="regCode" placeholder="邮箱里的验证码" maxlength="8" inputmode="numeric" />
+          <div class="mini-btn" id="regSend">获取验证码</div>
+        </div>
+        <div class="inp">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="2.4"/><path d="M8 10V7.5a4 4 0 018 0V10"/></svg>
+          <input id="regPass" type="password" placeholder="设置密码（至少 6 位）" autocomplete="new-password" />
+        </div>
+        <button class="btn pri" id="accRegBtn">注册并登录</button>
+      </div>
+
+      <p class="hint" id="accHint" style="text-align:center">账号存在云上：聊天、人设、头像都跟着账号走。</p>
+      <div class="keyin" id="accSkip">先不登录，只在这台手机上聊 ›</div>
+      <div class="foot">登录后换手机、平板都能接着聊。<br>不登录也能用，只是数据不跟人走。</div>
+    </div>
+  </section>
+
+  <section class="view" data-view="login">
+    <div class="login">
+      <div class="logo">
+        <div class="mark">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#5FD3C4" stroke-width="1.6" stroke-linecap="round">
+            <path d="M21 11.5a8.4 8.4 0 01-9 8.4L7 22l1.2-3.4A8.4 8.4 0 1121 11.5z"/>
+            <path d="M8.6 11.5h.01M12 11.5h.01M15.4 11.5h.01" stroke-width="2.2"/>
+          </svg>
+        </div>
+        <h1>鱼次元</h1>
+        <p>先说个名字<br>她就在这台手机上等你</p>
+      </div>
+
+      <div class="form">
+        <div class="inp">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M4.5 20c.6-3.6 3.7-5.6 7.5-5.6s6.9 2 7.5 5.6"/></svg>
+          <input id="loginName" placeholder="你的昵称" maxlength="12" />
+        </div>
+        <div class="inp" id="codeRow" hidden>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><rect x="4" y="10" width="16" height="10" rx="2.4"/><path d="M8 10V7.5a4 4 0 018 0V10"/></svg>
+          <input id="loginCode" placeholder="电脑上的邀请码" maxlength="12" />
+        </div>
+        <div class="inp" id="srvRow" hidden>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#5F7280" stroke-width="1.7"><circle cx="12" cy="12" r="8.4"/><path d="M3.6 12h16.8M12 3.6c2.4 2.4 3.6 5.3 3.6 8.4s-1.2 6-3.6 8.4c-2.4-2.4-3.6-5.3-3.6-8.4S9.6 6 12 3.6z"/></svg>
+          <input id="loginSrv" placeholder="电脑地址，如 http://10.188.219.130:3400" autocapitalize="off" autocorrect="off" spellcheck="false" />
+        </div>
+        <div class="probe" id="srvProbe" hidden><span id="probeTxt">先测一下能不能连上 ›</span></div>
+        <button class="btn pri" id="loginUser">进 入</button>
+      </div>
+
+      <button class="btn ghost" id="loginToAcct">登录 / 注册账号</button>
+      <button class="btn ghost" id="loginOwner" hidden>我是主人 · 管理员登录</button>
+      <div class="keyin" id="loginKeyMode">没有电脑？用我自己的 Key 进入 ›</div>
+
+      <div class="foot" id="loginFoot">她的记忆和聊天都留在这台手机上。<br>不经过任何服务器，也不回传给别人。</div>
+      <div class="cred" id="loginCred">by ziyang<span class="zws">​‌‌‌‌​‌​​‌‌​‌​​‌​‌‌‌‌​​‌​‌‌​​​​‌​‌‌​‌‌‌​​‌‌​​‌‌‌​‌‌‌‌‌​​‌‌‌​‌​​‌‌​‌‌​​​‌‌​‌‌‌‌​​‌‌‌​​‌‌​‌​‌​‌‌​​‌​‌​​​​‌‌‌‌​​‌​‌‌​​​​‌​‌‌​​​​​‌‌​‌‌‌‌‌​​​‌‌‌​‌‌​​​‌‌​​‌​​​‌​‌‌‌​​​‌‌​‌‌‌​​‌​‌‌‌​​​‌‌​​​‌​‌‌‌‌‌​​​​‌‌​​‌​​​‌‌​​​​​​‌‌​​‌​​​‌‌​‌‌​​​‌​‌‌​‌​​‌‌​​​‌​​‌‌​​‌​​​‌​‌‌​‌​​‌‌​​​​​​‌‌​‌‌​​‌‌‌‌‌​​​‌‌​​​‌‌​‌‌​‌‌‌‌​‌‌​‌‌​‌​​‌​‌‌‌​​‌‌‌‌​​‌​‌‌‌​‌​‌​‌‌​​​‌‌​‌‌​‌​​‌​‌‌‌‌​​‌​‌‌‌​‌​‌​‌‌​​​​‌​‌‌​‌‌‌​​​‌​‌‌‌​​‌‌​​​​‌​‌‌‌​​​​​‌‌‌​​​​</span></div>
+    </div>
+  </section>
+
+  <!-- ============ 列表 ============ -->
+  <section class="view on" data-view="list">
+    <div class="list-head">
+      <div class="lt">
+        <div class="brand"><h1>鱼次元</h1><span id="verTag">v2.4</span></div>
+        <p class="list-sub" id="listSub">她们记得你说过的每句话。</p>
+      </div>
+      <div class="me-chip" data-go="settings">
+        <div class="av" id="meAv">旅</div><span id="meName">旅行者</span>
+      </div>
+    </div>
+
+    <div class="cards" id="cardList"></div>
+
+    <div class="quick" id="quickTip">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3a9 9 0 100 18 9 9 0 000-18z"/><path d="M12 8v4l2.5 2"/></svg>
+      <span><b>直连模式</b> —— 同一 Wi-Fi 打开即用；出门走 Tailscale 内网，无需公网 IP。</span>
+    </div>
+
+    <nav class="tabbar" id="tabbar" data-for="list"></nav>
+  </section>
+
+  <!-- ============ 聊天 ============ -->
+  <section class="view" data-view="chat">
+    <header class="chat-head">
+      <div class="back" id="backBtn">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg>
+      </div>
+      <div class="ava" id="hAva"></div>
+      <div class="h-main">
+        <div class="h-name" id="hName"></div>
+        <div class="h-state"><i></i><span id="hState"></span></div>
+      </div>
+      <div class="icon-btn" id="headBg">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.4"/><path d="M21 16l-5-5-6 6"/></svg>
+      </div>
+    </header>
+
+    <div class="stream" id="stream">
+      <div class="glow"></div>
+      <div class="pet" id="petStage">
+        <video id="petVideo" src="pet-idle.webm" autoplay loop muted playsinline></video>
+        <div class="pet-face" id="petFace" hidden></div>
+        <div class="pet-tip" id="petTip">她在等你开口</div>
+      </div>
+      <div class="dayline" id="dayline"></div>
+      <div id="msgs" style="display:flex;flex-direction:column;gap:12px"></div>
+      <div id="typingWrap"></div>
+    </div>
+
+    <div class="composer">
+      <div class="cbar">
+        <div class="round" id="voiceBtn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+        </div>
+        <div class="field">
+          <input id="input" placeholder="说点什么…" autocomplete="off" />
+          <div class="round" id="stickerBtn" style="width:30px;height:30px;flex:0 0 30px;border:none;background:none">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.2 4.2 0 007 0"/><circle cx="9" cy="10" r="1" fill="currentColor"/><circle cx="15" cy="10" r="1" fill="currentColor"/></svg>
+          </div>
+        </div>
+        <div class="round primary" id="sendBtn">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4l17.2-8.4L3.4 3.6 3.4 10l12 2-12 2z"/></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 打卡 ============ -->
+  <section class="view" data-view="checkin">
+    <header class="ck-head">
+      <div>
+        <h2>打卡</h2>
+        <p id="ckSub">在去过的地方，留一张照片</p>
+      </div>
+      <div class="ck-count"><b id="ckNum">0</b><span>处足迹</span></div>
+    </header>
+
+    <div class="ck-map-wrap">
+      <div id="ckMap"></div>
+      <div class="ck-mask" id="ckMask">
+        <div class="t" id="ckMaskT">地图还没打开</div>
+        <div class="s" id="ckMaskS">在设置里填一个高德地图 Key，就能看到你在哪</div>
+        <div class="mini-btn" id="ckMaskBtn">去设置</div>
+      </div>
+      <div class="ck-locate" id="ckLocate"><i></i><span id="ckLocTxt">还没定位</span></div>
+    </div>
+
+    <div class="ck-near" id="ckNear"></div>
+
+    <div class="ck-go" id="ckGo">
+      <div class="ic">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s7-6.1 7-11a7 7 0 10-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+      </div>
+      <div>
+        <b>在这里打卡</b>
+        <i id="ckGoSub">点一下，先定位再拍照</i>
+      </div>
+      <span class="more">›</span>
+    </div>
+
+    <div class="ck-album">
+      <div class="ck-album-head"><span>卡册</span><i id="ckAlbumNum">还没有记录</i></div>
+      <div class="ck-list" id="ckList"></div>
+    </div>
+
+    <nav class="tabbar" id="tabbarCk" data-for="checkin"></nav>
+  </section>
+
+  <!-- ============ 管理台 ============ -->
+  <section class="view" data-view="admin">
+    <div class="adm-head">
+      <div class="t"><h2>管理台</h2><span class="crown">主人</span></div>
+      <p>只有你能看到这一页。今天所有人的用量都在这儿。</p>
+    </div>
+
+    <div class="set-body">
+      <div class="stats">
+        <div class="stat"><div class="n" id="stTurns">0</div><div class="l">今日总轮次</div></div>
+        <div class="stat warn"><div class="n" id="stCost">¥0</div><div class="l">今日花费</div></div>
+        <div class="stat"><div class="n" id="stOnline">0</div><div class="l">在线的人</div></div>
+      </div>
+
+      <div class="g-title">使用者</div>
+      <div class="group" id="userList"></div>
+
+      <div class="g-title">模型</div>
+      <div class="group">
+        <div class="item"><span class="k">Provider</span><span class="v">deepseek-official</span></div>
+        <div class="item"><span class="k">模型</span><span class="v">deepseek-flash</span></div>
+        <div class="item"><span class="k">思考强度</span>
+          <div class="seg" data-seg="effort"><span data-v="low" class="on">low</span><span data-v="medium">medium</span><span data-v="high">high</span></div>
+        </div>
+        <div class="item"><span class="k">全局每日上限</span><span class="v" id="globalLimit">¥1.50</span></div>
+        <div class="item"><span class="k">超限后</span><span class="v">礼貌拒绝，不再调用</span></div>
+      </div>
+
+      <div class="g-title">隐私</div>
+      <div class="group">
+        <div class="item"><span class="k">查看聊天内容<div style="font-size:11px;color:var(--text-3);margin-top:3px">关闭时你只看到用量，看不到他们说了什么</div></span>
+          <div class="switch" data-toggle="spy"></div></div>
+        <div class="item"><span class="k">记录 IP 与设备</span><div class="switch on" data-toggle="ip"></div></div>
+      </div>
+
+      <p class="hint">这是设计稿：数字与用户都是演示数据。<b>「查看聊天内容」默认关闭</b>，是我特意留的——朋友来聊天，不该被你随手翻。</p>
+    </div>
+
+    <nav class="tabbar" id="tabbarAdmin" data-for="admin"></nav>
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section class="view" data-view="settings">
+    <div class="set-head">
+      <div class="back" data-go="list">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg>
+      </div>
+      <h2>设置</h2>
+    </div>
+
+    <div class="set-body">
+      <div class="g-title">我</div>
+      <div class="group">
+        <div class="item tap" id="meRow">
+          <div class="sava" id="meAva"></div>
+          <span class="k">我的名片<em>她怎么称呼你</em></span>
+          <span class="v" id="meNameVal">我</span>
+        </div>
+        <div class="item tap" id="bdayRow">
+          <span class="k">生日<em>那天她们会主动来说一句</em></span>
+          <span class="v" id="bdayVal">未填写</span>
+        </div>
+      </div>
+
+      <div class="g-title">聊天背景</div>
+      <div class="group">
+        <div class="item"><span class="k">当前</span><span class="v" id="bgName">深夜</span></div>
+        <div class="bg-grid" id="bgGrid"></div>
+      </div>
+
+      <div class="g-title">聊天伙伴</div>
+      <div class="group" id="avaList"></div>
+
+      <div class="g-title">表情包</div>
+      <div class="group">
+        <div class="item tap" id="openSheetFromSet"><span class="k">我的表情</span><span class="v" id="stickerCount">0 个</span></div>
+        <div class="item tap" id="addStickerRow"><span class="k">添加表情包</span><span class="v">从相册选择 ›</span></div>
+        <div class="item tap danger" id="clearStickers"><span class="k">清空所有表情</span><span class="v">›</span></div>
+      </div>
+
+      <div class="g-title">体验</div>
+      <div class="group">
+        <div class="item"><span class="k">语音自动播放</span><div class="switch on" data-toggle="auto"></div></div>
+      </div>
+
+      <div class="g-title">模型</div>
+      <div class="group">
+        <div class="item tap" id="modelOpen">
+          <span class="k">她借谁的嘴说话</span><span class="v" id="modelMode">连我的电脑</span>
+        </div>
+        <div class="item"><span class="k">当前模型</span><span class="v" id="modelNow">—</span></div>
+        <div class="item" id="modelThinkRow" hidden><span class="k">思考强度</span><span class="v" id="modelThink">—</span></div>
+        <div class="item tap" id="modelBalRow" hidden><span class="k">账户余额</span><span class="v" id="modelBal">—</span></div>
+      </div>
+      <p class="hint" id="modelHint">「连我的电脑」要电脑开着；「自己的 Key」脱离电脑，对话只存在这台手机上。</p>
+
+      <div class="g-title">打卡 · 地图</div>
+      <div class="group">
+        <div class="item" style="flex-direction:column;align-items:stretch;gap:7px">
+          <span class="k" style="font-size:13px">高德 Key<em>Web端（JS API）</em></span>
+          <input id="mapKey" class="lin" placeholder="粘贴 Key，如 a1b2c3…" autocapitalize="off" autocorrect="off" spellcheck="false" />
+        </div>
+        <div class="item" style="flex-direction:column;align-items:stretch;gap:7px">
+          <span class="k" style="font-size:13px">安全密钥<em>securityJsCode</em></span>
+          <input id="mapSec" class="lin" placeholder="和安全密钥一起复制过来" autocapitalize="off" autocorrect="off" spellcheck="false" />
+        </div>
+        <div class="item tap" id="mapHelp"><span class="k">去哪里申请</span><span class="v">›</span></div>
+      </div>
+
+      <div id="ownerOnly">
+        <div class="g-title">连接 · 仅主人可见</div>
+        <div class="group">
+          <div class="item"><span class="k">服务器</span><span class="v">192.168.1.20:3100</span></div>
+          <div class="item"><span class="k">状态</span><span class="v" style="color:#FF8E8E">未连接</span></div>
+          <div class="item tap" data-go="admin"><span class="k">管理台</span><span class="v">›</span></div>
+        </div>
+      </div>
+
+      <div class="g-title">账号</div>
+      <div class="group" id="acctGroup"></div>
+
+      <div id="ownerPanel"></div>
+
+      <div class="g-title">建议 · 反馈</div>
+      <div class="group">
+        <div class="item tap" id="fbOpen">
+          <span class="k">给鱼次元写封信<em>缺什么、哪里难用，都可以说</em></span><span class="v">›</span>
+        </div>
+        <div class="item tap" id="fbBoxRow" hidden>
+          <span class="k">反馈信箱<em>所有人写来的，只有你能看</em></span>
+          <span class="v"><span id="fbNew"></span> ›</span>
+        </div>
+      </div>
+
+      <p class="hint" id="setHint">头像、背景、表情都真实保存在这台设备上，刷新不丢；对话回复还是演示内容。</p>
+    </div>
+
+    <nav class="tabbar" id="tabbarSet" data-for="settings"></nav>
+  </section>
+
+  <!-- ============ 模型 ============ -->
+  <div class="sheet tall" id="modelSheet">
+    <div class="mask" data-close></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b>模型与账户</b><span class="sp"></span>
+        <div class="mini-btn" data-close>完成</div>
+      </div>
+
+      <div class="ms-body">
+        <div class="g-title">她借谁的嘴说话</div>
+        <div class="group">
+          <div class="item tap" data-mode="server">
+            <span class="k">连我的电脑<em>电脑要开着，手机和它同一个网</em></span>
+            <span class="v" id="tagServer">›</span>
+          </div>
+          <div class="item tap" data-mode="key">
+            <span class="k">用我自己的 Key<em>完全不依赖电脑，对话只存这台手机</em></span>
+            <span class="v" id="tagKey">›</span>
+          </div>
+        </div>
+
+        <div id="keyPane" hidden>
+          <div class="g-title">服务商</div>
+          <div class="group" id="provList"></div>
+
+          <div class="g-title">API Key</div>
+          <div class="group">
+            <div class="inp mfield">
+              <input id="apiKey" type="password" placeholder="sk-…  粘贴到这里" autocomplete="off" spellcheck="false" />
+              <div class="mini-btn" id="eyeBtn">显示</div>
+            </div>
+          </div>
+
+          <div id="dsPane" hidden>
+            <div class="g-title">模型</div>
+            <div class="group" id="dsModels"></div>
+            <p class="hint" style="margin-top:10px">价格是每百万 token 的美元价（未命中缓存 / 输出）。北京时间 9-12 点、14-18 点是高峰，按两倍计。</p>
+
+            <div class="g-title"><span>思考强度</span><span class="g-act" id="effortTag">关</span></div>
+            <div class="group">
+              <div class="item"><span class="k">先想再答<em>开着更慢更贵，闲聊可以关掉</em></span>
+                <div class="switch" id="thinkSw"></div></div>
+              <div class="item" id="effortRow"><span class="k">想到多深</span>
+                <div class="seg" id="effortSeg">
+                  <span data-eff="low">轻</span><span data-eff="high">标准</span><span data-eff="max">深</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="g-title"><span>我的 DeepSeek 账户</span><span class="g-act" id="balRefresh">刷新</span></div>
+            <div class="group" id="acctBox"></div>
+            <p class="hint" style="margin-top:10px">余额是 DeepSeek 官方接口返回的数字，只在点「刷新」时请求一次。没额度了去 platform.deepseek.com 充值，充完回来点刷新。</p>
+          </div>
+
+          <div id="genericPane">
+            <div class="g-title">模型名</div>
+            <div class="group">
+              <div class="inp mfield">
+                <input id="apiModel" placeholder="模型名" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+
+            <div class="g-title">接口地址</div>
+            <div class="group">
+              <div class="inp mfield">
+                <input id="apiBase" placeholder="https://…" autocomplete="off" spellcheck="false" />
+              </div>
+            </div>
+          </div>
+
+          <button class="btn pri" id="testBtn">测试连接</button>
+          <p class="hint" id="testHint">Key 只存在这台手机上，不上传任何服务器。提示：手机丢了等于 Key 泄露，建议去服务商后台设个消费上限。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 角色资料（主人） ============ -->
+  <!-- ============ 建议信箱 ============ -->
+  <div class="sheet" id="fbSheet">
+    <div class="mask" id="fbClose"></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b>给鱼次元写封信</b><span class="sp"></span>
+        <div class="mini-btn" id="fbSend">寄出</div>
+      </div>
+      <div class="ms-body">
+        <p class="hint" style="margin:0 0 10px">不用客套。哪一步卡住了、想要什么功能，写清楚我就能改。</p>
+        <div class="fb-kinds" id="fbKinds">
+          <span class="fb-k on" data-kind="idea">想要的功能</span>
+          <span class="fb-k" data-kind="bug">哪里不对</span>
+          <span class="fb-k" data-kind="other">随便说说</span>
+        </div>
+        <div class="inp mfield ta">
+          <textarea id="fbBody" maxlength="1000" placeholder="比如：打卡页希望能按城市筛选"></textarea>
+        </div>
+        <p class="hint" id="fbCount" style="text-align:right">0 / 1000</p>
+        <div class="inp mfield">
+          <input id="fbContact" maxlength="60" placeholder="想让我回你？留个邮箱或微信（可不填）"
+            autocapitalize="off" autocorrect="off" spellcheck="false" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 反馈信箱（仅主人） ============ -->
+  <div class="sheet tall" id="fbBox">
+    <div class="mask" id="fbBoxClose"></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b>反馈信箱</b><span class="sp"></span>
+        <span class="fb-sub" id="fbBoxSub"></span>
+      </div>
+      <div class="ms-body" id="fbList"></div>
+    </div>
+  </div>
+
+  <div class="sheet tall" id="charSheet">
+    <div class="mask" id="csClose"></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b id="csTitle">伙伴资料</b><span class="sp"></span>
+        <div class="mini-btn" id="csSave">保存</div>
+      </div>
+      <div class="ms-body">
+        <div class="cs-head">
+          <div class="cs-ava" id="csAva"></div>
+          <div class="cs-tip">点一下头像，从相册换一张<br>换完记得点右上角「保存」</div>
+        </div>
+
+        <div class="g-title">称呼</div>
+        <div class="group">
+          <div class="inp mfield"><input id="csName" maxlength="12" placeholder="她叫什么" /></div>
+        </div>
+
+        <div class="g-title">标签</div>
+        <div class="group">
+          <div class="inp mfield"><input id="csTag" maxlength="12" placeholder="一句话标签，如：小鲸鱼" /></div>
+        </div>
+
+        <div class="g-title"><span>人设</span><span class="g-act" id="csResetPersona">载入内置</span></div>
+        <div class="group">
+          <textarea id="csPersona" class="cs-ta" placeholder="她是谁、怎么说话"></textarea>
+        </div>
+        <p class="hint" id="csCount">0 字</p>
+
+        <div class="g-title"><span>记忆</span><span class="g-act" id="memBulkBtn">批量导入</span></div>
+        <div class="group" id="memList"></div>
+        <div class="group">
+          <div class="inp mfield"><input id="memInput" maxlength="280" placeholder="补一条她该记得的事，回车添加" /></div>
+        </div>
+        <div class="group" id="memBulkBox" hidden>
+          <textarea id="memBulk" class="cs-ta sm" placeholder="把别的平台上你们的聊天记录、角色卡、设定粘进来：一行算一条记忆，空行跳过。"></textarea>
+          <div class="item tap" id="memBulkRun"><span class="k" style="color:var(--c)">按行导入</span><span class="v" id="memBulkNum">›</span></div>
+        </div>
+        <p class="hint" id="memCount">0 条</p>
+
+        <div class="group" id="csDanger" hidden>
+          <div class="item tap danger" id="csDelete">删除这个伙伴</div>
+        </div>
+
+        <p class="hint">人设决定「她是谁」，记忆决定「她记得什么」。人设写清「怎么说话 / 不会做什么」比堆形容词有用；记忆写具体的人和事，她会在聊天里自然提起，不会一条条复述。换手机登录同一个账号，人设和记忆都跟着走。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 我的名片 ============ -->
+  <div class="sheet" id="meSheet">
+    <div class="mask" data-close></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b>我的名片</b><span class="sp"></span>
+        <div class="mini-btn" id="meSave">保存</div>
+      </div>
+      <div class="ms-body">
+        <div class="cs-head">
+          <div class="cs-ava" id="meAvaBig"></div>
+          <div class="cs-tip">点一下换头像<br>她会看到你这张脸</div>
+        </div>
+
+        <div class="g-title">她怎么叫你</div>
+        <div class="group">
+          <div class="inp mfield"><input id="meNameInput" maxlength="12" placeholder="比如：阿远" /></div>
+        </div>
+
+        <p class="hint">这个名字会出现在聊天里，也会写进她的人设——她会照这个名字叫你。换手机登录同一个账号，名字和头像跟着走。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 生日 ============ -->
+  <div class="sheet" id="bdaySheet">
+    <div class="mask"></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b>你的生日</b><span class="sp"></span>
+        <div class="mini-btn" id="bdaySave">保存</div>
+      </div>
+      <div class="ms-body">
+        <div class="g-title">哪一天</div>
+        <div class="group">
+          <div class="bday-pick">
+            <select id="bdM" class="sel" aria-label="月"></select>
+            <select id="bdD" class="sel" aria-label="日"></select>
+            <select id="bdY" class="sel" aria-label="年"></select>
+          </div>
+        </div>
+
+        <p class="hint">她们只在那天说一句话，别的时候不会提。<br>年份可以不填，填了只用来算岁数，不会写进聊天里。</p>
+
+        <div class="group" style="margin-top:18px">
+          <div class="item tap danger" id="bdayClear"><span class="k">清除生日</span><span class="v">›</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 打卡编辑 ============ -->
+  <div class="sheet tall" id="ckSheet">
+    <div class="mask" id="ckCancel"></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b id="ckSheetTitle">新的打卡</b><span class="sp"></span>
+        <div class="mini-btn" id="ckSave">保存</div>
+      </div>
+      <div class="ms-body">
+        <div class="ck-photo" id="ckPhoto">
+          <div class="tip" id="ckPhTip"><b>拍一张，或从相册选</b>照片只留在这台手机上</div>
+          <img id="ckPhImg" alt="" hidden />
+          <div class="re" id="ckPhRetake" hidden>重拍 / 换一张</div>
+        </div>
+        <div class="ck-place">
+          <div class="n"><i></i><span id="ckPlace">正在确认你在哪…</span></div>
+          <div class="s" id="ckPlaceSub">—</div>
+        </div>
+        <div class="inp" style="margin:14px 20px 0">
+          <input id="ckNote" placeholder="此刻想留下的一句话" maxlength="80" />
+        </div>
+        <div class="ck-chars" id="ckChars"></div>
+        <p class="hint" style="margin:12px 20px 0">她会看到你的地点、时间和这句话，回你一句，也会记进她的记忆里。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 取景框 ============ -->
+  <div class="cam" id="camSheet">
+    <video id="camVideo" autoplay playsinline muted></video>
+    <div class="cam-guide"></div>
+    <div class="cam-top">
+      <div class="cam-x" id="camClose">✕</div>
+      <div class="cam-hint" id="camHint">把想留下的地方放进取景框</div>
+    </div>
+    <div class="cam-bot">
+      <div class="cam-mini" id="camAlbum">相册</div>
+      <div class="cam-shutter" id="camShutter"></div>
+      <div class="cam-mini" id="camFlip">翻转</div>
+    </div>
+  </div>
+
+  <!-- ============ 看大图 ============ -->
+  <div class="ck-view" id="ckView">
+    <div class="bar">
+      <div id="ckvBack">‹ 返回</div>
+      <span class="sp"></span>
+      <div class="del" id="ckvDel">删除</div>
+    </div>
+    <div class="ph"><img id="ckvImg" alt="" /></div>
+    <div class="meta" id="ckvMeta"></div>
+  </div>
+
+  <!-- ============ 表情面板 ============ -->
+  <div class="sheet" id="sheet">
+    <div class="mask" data-close></div>
+    <div class="body">
+      <div class="grab"></div>
+      <div class="sheet-head">
+        <b>表情包</b><span class="sp"></span>
+        <div class="mini-btn" id="manageBtn">管理</div>
+      </div>
+      <div class="sgrid" id="sgrid"></div>
+      <div class="sheet-tip" id="sheetTip">点表情直接发送 · 点「+」添加自己的图</div>
+    </div>
+  </div>
+
+  <input type="file" id="filePick" accept="image/*" hidden />
+  <input type="file" id="ckFile" accept="image/*" hidden />
+</div>
+
+<script src="personas.js"></script>
+<script src="cloud.config.js"></script>
+<!-- 私有云配置：没有这个文件会 404（控制台红一行，不影响功能），此时只是不启用账号 -->
+<script src="cloud.config.local.js"></script>
+<script src="wbcloud.js"></script>
+<script src="app.js"></script>
+<script src="checkin.js"></script>
+<script src="feedback.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# ===== 构建产物 =====
+android/build/
+android/assets/www/index.html
+android/assets/www/index.html.enc
+android/assets/www/*.webm
+鱼次元.apk
+鱼次元.apk.idsig
+鱼次元-手机版.html
+鱼次元-使用说明.png
+
+# ===== 签名材料：绝不入库 =====
+*.keystore
+*.jks
+signing.env
+
+# ===== 私有云配置（含你的应用域名与 key）=====
+cloud.config.local.js
+
+# ===== 本机数据与运行时 =====
+data/
+workspace/
+server/config.json
+*.log
+_probe/
+_tmpbak/
+
+# ===== 依赖与临时 =====
+node_modules/
+.DS_Store
+Thumbs.db

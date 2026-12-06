@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>鱼次元 · 使用说明书 v2.6</title>
+<style>
+  :root{
+    --bg:#05090C; --panel:rgba(255,255,255,.038); --line:rgba(255,255,255,.075);
+    --text:#E9F1F3; --sub:#93A8B4; --mute:#667985; --c:#5FD3C4; --c2:#7FB2FF;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:#05090C}
+  body{
+    background:
+      radial-gradient(120% 60% at 82% -6%, rgba(95,211,196,.16) 0%, rgba(95,211,196,0) 58%),
+      radial-gradient(90% 50% at 8% 2%, rgba(127,178,255,.12) 0%, rgba(127,178,255,0) 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    font-size:25px; line-height:1.72;
+    -webkit-font-smoothing:antialiased;
+  }
+  .doc{max-width:750px;margin:0 auto;padding:70px 44px 90px}
+
+  /* ---------- 封面 ---------- */
+  .mark{width:112px;height:112px;border-radius:32px;display:grid;place-items:center;
+    background:linear-gradient(150deg,rgba(95,211,196,.22),rgba(95,211,196,.03));
+    border:1px solid rgba(95,211,196,.28)}
+  .ttl{font-size:64px;font-weight:700;letter-spacing:3px;margin-top:34px;line-height:1.1}
+  .sub{font-size:30px;color:var(--sub);margin-top:8px;letter-spacing:6px}
+  .meta{display:inline-block;margin-top:24px;font-size:20px;letter-spacing:1.5px;color:var(--c);
+    border:1px solid rgba(95,211,196,.32);background:rgba(95,211,196,.08);
+    padding:5px 18px;border-radius:999px}
+  .lead{margin-top:30px;font-size:24px;color:var(--sub);line-height:1.8}
+  .lead b{color:var(--text);font-weight:600}
+
+  /* ---------- 目录 ---------- */
+  .toc-title{margin-top:54px;padding-top:32px;border-top:1px solid var(--line);
+    font-size:20px;letter-spacing:6px;color:var(--mute)}
+  .toc{margin-top:22px;padding-top:0;border-top:none;
+    display:grid;grid-template-columns:1fr 1fr;gap:14px 26px}
+  .toc a{display:flex;gap:14px;font-size:22px;color:var(--sub);text-decoration:none;align-items:baseline}
+  .toc a i{font-style:normal;color:var(--c);opacity:.85;font-size:19px;min-width:34px}
+
+  /* ---------- 章节 ---------- */
+  .sec{margin-top:72px}
+  .sec-h{display:flex;align-items:center;gap:18px}
+  .num{font-size:22px;letter-spacing:2px;color:var(--c);opacity:.9;padding-top:6px}
+  h2{font-size:40px;font-weight:600;letter-spacing:1px;line-height:1.3}
+  .sec p{margin-top:20px;color:var(--sub)}
+  .sec p b{color:var(--text);font-weight:600}
+
+  .card{margin-top:26px;background:var(--panel);border:1px solid var(--line);
+    border-radius:24px;padding:30px 30px 32px}
+  .card + .card{margin-top:16px}
+
+  .row{display:flex;gap:16px;align-items:baseline}
+  .chip{flex:0 0 auto;font-size:19px;color:var(--c);border:1px solid rgba(95,211,196,.3);
+    background:rgba(95,211,196,.08);border-radius:10px;padding:3px 12px;letter-spacing:1px}
+  .card h3{font-size:28px;font-weight:600;letter-spacing:.5px}
+  .card .d{margin-top:12px;font-size:22.5px;color:var(--sub);line-height:1.75}
+  .card .d b{color:var(--text);font-weight:600}
+
+  /* 步骤 */
+  ol.steps{margin-top:8px;padding:0;list-style:none;counter-reset:s}
+  ol.steps li{counter-increment:s;position:relative;padding-left:52px;margin-top:16px;
+    color:var(--sub);font-size:22.5px;line-height:1.75}
+  ol.steps li::before{content:counter(s);position:absolute;left:0;top:5px;width:32px;height:32px;
+    border-radius:50%;display:grid;place-items:center;font-size:18px;color:var(--c);
+    border:1px solid rgba(95,211,196,.34);background:rgba(95,211,196,.07)}
+  ol.steps li b{color:var(--text);font-weight:600}
+
+  ul.dots{margin-top:8px;padding:0;list-style:none}
+  ul.dots li{position:relative;padding-left:30px;margin-top:14px;color:var(--sub);font-size:22.5px}
+  ul.dots li::before{content:"";position:absolute;left:4px;top:16px;width:9px;height:9px;
+    border-radius:50%;background:var(--c);opacity:.55}
+  ul.dots li b{color:var(--text);font-weight:600}
+
+  .path{display:inline-block;background:rgba(95,211,196,.11);color:#8EE7DA;
+    border-radius:9px;padding:1px 12px;font-size:.94em;letter-spacing:.5px}
+  .key{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;color:var(--c2)}
+
+  .tip{margin-top:22px;padding:18px 22px;border-left:3px solid rgba(95,211,196,.55);
+    background:rgba(95,211,196,.05);border-radius:0 14px 14px 0;color:var(--sub);font-size:21.5px}
+  .tip b{color:var(--text);font-weight:600}
+
+  /* 问答 */
+  .qa{margin-top:16px;background:var(--panel);border:1px solid var(--line);
+    border-radius:22px;padding:26px 28px}
+  .qa .q{font-size:24px;font-weight:600;letter-spacing:.3px}
+  .qa .q::before{content:"Q ";color:var(--c);font-weight:700}
+  .qa .a{margin-top:10px;font-size:22px;color:var(--sub)}
+  .qa .a::before{content:"A ";color:var(--mute);font-weight:700}
+  .qa .a b{color:var(--text);font-weight:600}
+
+  footer{margin-top:78px;padding-top:34px;border-top:1px solid var(--line);
+    color:var(--mute);font-size:20px;line-height:1.9;text-align:center}
+  footer b{color:var(--sub);font-weight:600}
+
+  /* 手机上直接打开时按屏幕收一版，别让 750 的版式挤成一团 */
+  @media (max-width:600px){
+    body{font-size:17px}
+    .doc{padding:36px 22px 56px}
+    .mark{width:78px;height:78px;border-radius:22px}
+    .mark svg{width:44px;height:44px}
+    .ttl{font-size:42px;margin-top:24px}
+    .sub{font-size:21px;letter-spacing:4px}
+    .meta{font-size:15px;padding:4px 14px;margin-top:18px}
+    .lead{font-size:16.5px;margin-top:22px}
+    .toc-title{margin-top:34px;padding-top:22px;font-size:14px;letter-spacing:5px}
+    .toc{margin-top:16px;padding-top:0;gap:10px 16px}
+    .toc a{font-size:15.5px}
+    .toc a i{font-size:13px;min-width:24px}
+    .sec{margin-top:46px}
+    h2{font-size:28px}
+    .num{font-size:15px}
+    .sec p{font-size:16px;margin-top:14px}
+    .card{padding:20px;border-radius:18px;margin-top:18px}
+    .card h3{font-size:20px}
+    .card .d,ul.dots li,ol.steps li{font-size:16px}
+    .chip{font-size:13.5px;padding:2px 9px}
+    ol.steps li{padding-left:40px}
+    ol.steps li::before{width:26px;height:26px;font-size:15px;top:4px}
+    .qa{padding:20px;border-radius:18px}
+    .qa .q{font-size:17px}
+    .qa .a{font-size:15.5px}
+    .tip{font-size:15.5px;padding:14px 16px;margin-top:16px}
+    footer{font-size:14px}
+  }
+
+  /* ---------- 打印 / 导出 PDF：换成纸面版式，白底、深字、别糊成一团墨 ---------- */
+  @page{size:A4;margin:16mm 15mm}
+  @media print{
+    html,body{background:#fff;color:#16242B}
+    body{font-size:10.5pt;line-height:1.72;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .doc{max-width:none;padding:0}
+
+    .hero{padding-top:72pt}
+    .mark{width:54pt;height:54pt;border-radius:14pt;background:#E4F5F1;border:1px solid #A9D9CF}
+    .mark svg{width:30pt;height:30pt;stroke:#0B6F63}
+    .ttl{font-size:32pt;letter-spacing:2.5pt;margin-top:16pt}
+    .sub{font-size:14pt;letter-spacing:6pt;color:#52666E;margin-top:4pt}
+    .meta{font-size:8.5pt;padding:2pt 8pt;margin-top:14pt;color:#0B6F63;
+      border:1px solid #A9D9CF;background:#E4F5F1}
+    .lead{font-size:11pt;line-height:1.8;color:#52666E;margin-top:16pt}
+    .lead b{color:#16242B}
+
+    .toc-title{margin-top:22pt;padding-top:12pt;border-top:1px solid #D9E5E7;
+      font-size:9pt;letter-spacing:5pt;color:#0B6F63}
+    .toc{margin-top:10pt;padding-top:0;border-top:none;gap:7pt 20pt;break-after:page}
+    .toc a{font-size:10.5pt;color:#52666E}
+    .toc a i{font-size:8.5pt;min-width:18pt;color:#0B6F63}
+
+    .sec{margin-top:20pt}
+    .sec-h{break-after:avoid}
+    .num{font-size:8.5pt;color:#0B6F63;padding-top:2pt}
+    h2{font-size:18pt;color:#16242B}
+    .sec p{margin-top:8pt;color:#52666E}
+    .sec p b,.card .d b,ul.dots li b,ol.steps li b,.tip b,.qa .a b{color:#16242B}
+
+    .card{margin-top:8pt;padding:11pt 12pt 12pt;border-radius:9pt;
+      background:#F3F8F8;border:1px solid #D9E5E7;break-inside:avoid}
+    .card h3{font-size:12.5pt;color:#16242B}
+    .card .d{margin-top:5pt;font-size:10.5pt;line-height:1.7;color:#52666E}
+    .chip{font-size:8.5pt;padding:1pt 6pt;border-radius:5pt;
+      color:#0B6F63;border:1px solid #A9D9CF;background:#E4F5F1}
+
+    ol.steps{margin-top:4pt}
+    ol.steps li{font-size:10.5pt;padding-left:22pt;margin-top:6pt;color:#52666E;break-inside:avoid}
+    ol.steps li::before{width:13pt;height:13pt;font-size:8pt;top:2pt;color:#0B6F63;
+      border:1px solid #A9D9CF;background:#E4F5F1}
+    ul.dots li{font-size:10.5pt;margin-top:5pt;padding-left:14pt;color:#52666E;break-inside:avoid}
+    ul.dots li::before{width:4pt;height:4pt;left:2pt;top:8pt;background:#2FB3A2}
+
+    .path{background:#ECF8F5;color:#0B6F63;border-radius:4pt;padding:0 5pt}
+    .key{color:#14657A}
+    .tip{margin-top:9pt;padding:8pt 11pt;font-size:10pt;color:#4B6169;
+      border-left:2.5pt solid #2FB3A2;background:#EFF9F6;border-radius:0 6pt 6pt 0;break-inside:avoid}
+
+    .qa{margin-top:7pt;padding:10pt 12pt;border-radius:9pt;
+      background:#F3F8F8;border:1px solid #D9E5E7;break-inside:avoid}
+    .qa .q{font-size:11pt;color:#16242B}
+    .qa .q::before{color:#0B6F63}
+    .qa .a{font-size:10.5pt;color:#52666E;margin-top:4pt}
+
+    footer{margin-top:20pt;padding-top:12pt;border-top:1px solid #E1EAEC;
+      font-size:8.5pt;color:#7E9099}
+    footer b{color:#52666E}
+  }
+</style>
+</head>
+<body>
+<main class="doc">
+
+  <header class="hero">
+    <div class="mark">
+      <svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#5FD3C4" stroke-width="1.5" stroke-linecap="round">
+        <path d="M21 11.5a8.4 8.4 0 01-9 8.4L7 22l1.2-3.4A8.4 8.4 0 1121 11.5z"/>
+        <path d="M8.6 11.5h.01M12 11.5h.01M15.4 11.5h.01" stroke-width="2.1"/>
+      </svg>
+    </div>
+    <div class="ttl">鱼次元</div>
+    <div class="sub">使用说明书</div>
+    <div class="meta">v2.6 · 2026 年 12 月</div>
+    <p class="lead">一个住在手机里的聊天伙伴。<br>她会照你的名字叫你，记得你说过的事，也陪你在去过的地方留下照片。</p>
+  </header>
+
+  <div class="toc-title">目录</div>
+  <nav class="toc">
+    <a href="#s1"><i>01</i>第一次打开</a>
+    <a href="#s2"><i>02</i>和她聊天</a>
+    <a href="#s3"><i>03</i>她是谁、记得什么</a>
+    <a href="#s4"><i>04</i>打卡</a>
+    <a href="#s5"><i>05</i>设置里有什么</a>
+    <a href="#s6"><i>06</i>模型怎么配</a>
+    <a href="#s7"><i>07</i>你的数据在哪</a>
+    <a href="#s8"><i>08</i>常见问题</a>
+  </nav>
+
+  <!-- 01 -->
+  <section class="sec" id="s1">
+    <div class="sec-h"><span class="num">01</span><h2>第一次打开</h2></div>
+    <p>三种进门方式，挑一种就行，之后随时能在设置里改。</p>
+
+    <div class="card">
+      <div class="row"><span class="chip">A</span><h3>登录账号</h3></div>
+      <div class="d">邮箱 + 验证码注册，<b>换手机、换平板都能接着聊</b>。人设、记忆、头像、聊天记录都在云上。</div>
+    </div>
+
+    <div class="card">
+      <div class="row"><span class="chip">B</span><h3>只在这台手机上聊</h3></div>
+      <div class="d">起个昵称就能进，不用注册。所有东西<b>只留在本机</b>，换手机不跟着走，卸载就没了。</div>
+    </div>
+
+    <div class="card">
+      <div class="row"><span class="chip">C</span><h3>用自己的 Key</h3></div>
+      <div class="d">装好的 App 默认走这条：模型直连服务商，<b>对话不上云</b>，也不依赖电脑。Key 怎么拿，见第 06 节。</div>
+    </div>
+
+    <div class="tip"><b>退出账号之后只有「起个昵称」？</b> 那页底部有一行「已有账号？登录 / 注册」，点它就能回去；设置 → 账号 里也有同一个入口。</div>
+    <div class="tip">首页右上角是你的名片，点一下进设置；「鱼次元」旁边的小字是版本号，当前 <b>v2.6</b>。</div>
+  </section>
+
+  <!-- 02 -->
+  <section class="sec" id="s2">
+    <div class="sec-h"><span class="num">02</span><h2>和她聊天</h2></div>
+    <ul class="dots">
+      <li>首页点任意一张卡片，进入和她的对话；左上角箭头回列表。</li>
+      <li>输入框右侧的笑脸是表情面板，<b>点表情直接发出去</b>；也能从相册添自己的图。</li>
+      <li>聊天页右上角的图片按钮，直接跳到换背景。</li>
+      <li>她会先「正在输入」一会儿再开口，一次说一段，不会刷屏。</li>
+      <li>语音按钮还没开放，点了会提示先打字。</li>
+    </ul>
+  </section>
+
+  <!-- 03 -->
+  <section class="sec" id="s3">
+    <div class="sec-h"><span class="num">03</span><h2>她是谁、记得什么</h2></div>
+    <p>入口：<span class="path">设置 → 聊天伙伴 → 点她那一行</span>。这一页决定她的性格，也决定她记不记得你。</p>
+
+    <div class="card">
+      <h3>称呼与标签</h3>
+      <div class="d">称呼 12 字以内，她怎么叫你、她叫什么都在这里改；标签是一句话，显示在首页卡片上。</div>
+    </div>
+
+    <div class="card">
+      <h3>人设</h3>
+      <div class="d">她是谁、怎么说话、<b>不会做什么</b>。写清楚「不做什么」比堆形容词有用得多。改坏了点「载入内置」恢复默认。</div>
+    </div>
+
+    <div class="card">
+      <h3>记忆</h3>
+      <div class="d">一条一件事，280 字以内，最多 60 条。写具体的人和事，她会在聊天里自然提起，而不是一条条复述。</div>
+    </div>
+
+    <div class="card">
+      <h3>批量导入</h3>
+      <div class="d">把别的平台的聊天记录、角色卡、设定粘进来，<b>一行算一条</b>，空行跳过。这是把老朋友搬过来的最快办法。</div>
+    </div>
+
+    <div class="tip">独立模式下这一页还能「＋ 添加聊天伙伴」「删除这个伙伴」「恢复内置伙伴」（小洛 / 大肥鱼）。</div>
+  </section>
+
+  <!-- 04 -->
+  <section class="sec" id="s4">
+    <div class="sec-h"><span class="num">04</span><h2>打卡</h2></div>
+    <p>底部第二格。在去过的地方定位、拍一张、写一句话，攒成自己的卡册。</p>
+
+    <div class="card">
+      <h3>先配高德（可选）</h3>
+      <div class="d">没有 Key 也能打卡，只是没有地图和地名。</div>
+      <ol class="steps">
+        <li>手机浏览器打开 <span class="key">console.amap.com</span>，注册个人开发者</li>
+        <li>控制台 → 应用管理 → 创建应用</li>
+        <li>添加 Key，服务平台选 <b>「Web端 (JS API)」</b></li>
+        <li>域名白名单可以留空</li>
+        <li>把 Key 和「安全密钥」粘到 <span class="path">设置 → 打卡 · 地图</span> 两格里</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h3>打一次卡</h3>
+      <div class="d">点「在这里打卡」→ 先定位 → 拍照或从相册选一张 → 写一句备注 → 存下。打完她会说一句话，这次打卡也会进她的记忆。</div>
+    </div>
+
+    <div class="tip"><b>照片只留在这台手机上。</b>原图存在本机，上云的只有位置、时间、备注和一张缩略图。本机最多留 120 条，云端同步最近 60 条，打卡记忆只占 8 条、不挤占记忆额度。</div>
+  </section>
+
+  <!-- 05 -->
+  <section class="sec" id="s5">
+    <div class="sec-h"><span class="num">05</span><h2>设置里有什么</h2></div>
+    <ul class="dots">
+      <li><b>我的名片</b> —— 昵称和头像，她会照这个名字叫你。</li>
+      <li><b>聊天背景</b> —— 四套渐变，选完立刻生效。</li>
+      <li><b>聊天伙伴</b> —— 人设、标签、记忆都在这层进去。</li>
+      <li><b>表情包</b> —— 我的表情 / 从相册添加 / 清空。</li>
+      <li><b>模型</b> —— 她借谁的嘴说话，见下一节。</li>
+      <li><b>打卡 · 地图</b> —— 高德 Key 与安全密钥。</li>
+      <li><b>账号</b> —— 登录、注册、退出；没登录时会多一行「登录 / 注册账号」。</li>
+      <li><b>建议 · 反馈</b> —— 给鱼次元写封信，写信不需要登录。</li>
+    </ul>
+  </section>
+
+  <!-- 06 -->
+  <section class="sec" id="s6">
+    <div class="sec-h"><span class="num">06</span><h2>模型怎么配</h2></div>
+    <p>入口：<span class="path">设置 → 模型 → 她借谁的嘴说话</span>。</p>
+
+    <div class="card">
+      <div class="row"><span class="chip">直连</span><h3>用我自己的 Key</h3></div>
+      <div class="d">不依赖电脑，对话只存这台手机。选服务商 → 粘 Key →「测试连接」，通了她会回你一句。</div>
+      <ul class="dots">
+        <li><b>DeepSeek 官方</b>：一个 Key 打通余额与用量，能在这里直接看余额。</li>
+        <li><b>智谱 GLM</b>：Flash 系列目前免费。模型名留空就是 GLM-4-Flash，想让她多想一点填 <span class="key">glm-4.7-flash</span>。</li>
+        <li><b>硅基流动</b>：注册送额度。</li>
+        <li><b>自定义</b>：任何 OpenAI 兼容接口，填模型名 + 接口地址。</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <div class="row"><span class="chip">省电</span><h3>连我的电脑</h3></div>
+      <div class="d">电脑开着、同一个 Wi-Fi（或 Tailscale 内网）时可用，手机上不跑模型。装好的 App 里这一项是隐藏的。</div>
+    </div>
+
+    <div class="tip"><b>智谱只能在 App 里用。</b>它的接口不放跨域，网页版会被浏览器拦下来，App 里已经接好了本机转发，Key 不出手机。</div>
+  </section>
+
+  <!-- 07 -->
+  <section class="sec" id="s7">
+    <div class="sec-h"><span class="num">07</span><h2>你的数据在哪</h2></div>
+    <ul class="dots">
+      <li><b>登录了账号</b>：人设、记忆、头像、伙伴、聊天记录、打卡元数据都在云上，换手机登录就回来。</li>
+      <li><b>没登录</b>：全部在这台手机里，卸载或换机就没了。</li>
+      <li><b>打卡原图</b>：永远只在本机，不上传。</li>
+      <li><b>API Key</b>：存在手机本地；登录状态下会先用你的密码加密，再随账号同步，换手机登录能解出来。</li>
+    </ul>
+  </section>
+
+  <!-- 08 -->
+  <section class="sec" id="s8">
+    <div class="sec-h"><span class="num">08</span><h2>常见问题</h2></div>
+
+    <div class="qa">
+      <div class="q">点「测试连接」报 Failed to fetch？</div>
+      <div class="a">多半是服务商不放跨域。智谱属于这种，<b>只在 App 内可用</b>；网页版换成 DeepSeek 或硅基流动。</div>
+    </div>
+    <div class="qa">
+      <div class="q">提示 Key 不对 / 401？</div>
+      <div class="a">复制时少了一段。智谱的 Key 是「一串.一串」，<b>不是 sk- 开头</b>。</div>
+    </div>
+    <div class="qa">
+      <div class="q">退出账号后只有「起个昵称」？</div>
+      <div class="a">那页底部有「已有账号？登录 / 注册」，v2.6 起两个入口都在。</div>
+    </div>
+    <div class="qa">
+      <div class="q">打卡没有地图？</div>
+      <div class="a">还没填高德 Key，或平台选错了（要 <b>Web端 (JS API)</b>）。没地图也能拍照打卡。</div>
+    </div>
+    <div class="qa">
+      <div class="q">她会忘事？</div>
+      <div class="a">记忆是一份手写清单，不是自动摘要。想让她记住，就在伙伴页加一条，或批量导入。</div>
+    </div>
+    <div class="qa">
+      <div class="q">版本号在哪看？</div>
+      <div class="a">首页「鱼次元」旁边的小字；设置页顶部也有。</div>
+    </div>
+  </section>
+
+  <footer>
+    <b>鱼次元 v2.6</b> · 2026 年 12 月<br>
+    哪一步卡住了、想要什么功能，写在「设置 → 建议 · 反馈」里。
+  </footer>
+
+</main>
+</body>
+</html>

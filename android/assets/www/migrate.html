@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>migrate</title>
+<script>
+/* 只做一件事：把旧版本（appassets 来源）里的本地数据递出去。
+   新版本换到了正式域名，两套 localStorage 不互通，这是唯一能读到的机会。 */
+(function () {
+  try {
+    var dump = {};
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf('yueliao.') === 0) dump[k] = localStorage.getItem(k);
+    }
+    parent.postMessage({ __yueliaoLegacy: dump }, '*');
+  } catch (e) { /* 读不到就算了 */ }
+})();
+</script>
