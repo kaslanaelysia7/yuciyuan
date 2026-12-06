@@ -4,6 +4,7 @@
 
 <p>
   <a href="https://github.com/kaslanaelysia7/yuciyuan/releases/latest"><img alt="release" src="https://img.shields.io/badge/release-v2.8.1-5FD3C4"></a>
+  <a href="https://github.com/kaslanaelysia7/yuciyuan/actions/workflows/ci.yml"><img alt="ci" src="https://github.com/kaslanaelysia7/yuciyuan/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="platform" src="https://img.shields.io/badge/platform-Android%208.0%2B-3DDC84">
   <img alt="size" src="https://img.shields.io/badge/APK-1.4%20MB-blue">
   <img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-lightgrey">
