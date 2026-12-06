@@ -14,10 +14,15 @@ const b64 = (f) => fs.readFileSync(path.join(DIR, f)).toString('base64');
 /* --apk：给安卓壳用。不写死服务器地址（页面从 assets 读，路径就该是相对的），
    并且默认进 Key 模式 —— 装到手机上就该能独立说话，不靠电脑。 */
 const apkMode = process.argv.includes('--apk');
-/* --with-cloud：只有显式要求时才把本机私有云配置打进包。
-   APK 是发给别人装的，默认绝不能带作者自己的 endpoint / publishableKey —— 那等于
-   把私有云应用的写入口一起发出去。要给自己打带账号功能的包，就显式加这个参数。 */
-const withCloud = process.argv.includes('--with-cloud');
+/* 分发包默认带账号（注册 / 登录 / 多设备同步）。
+   带的是什么：endpoint + publishableKey —— 这两个本来就是「客户端识别哪个应用」的公开标识，
+   不是密钥；真正的边界在数据库的 RLS 上（一人一行、owner_id = auth.uid()），
+   以及上传前的端到端加密（服务端只有密文）。别人拿到它，最多能给自己注册账号、
+   往你自己的反馈表写东西 —— 不能读任何人的备份。
+   --local-only：打一个不带云端配置的纯净包（纯本机模式，账号入口整个不渲染）。
+   注意：local-only 包不适合给自己用，覆盖安装会让原有账号登出且无法再登录。 */
+const apkModeLocalOnly = process.argv.includes('--local-only');
+const withCloud = apkMode && !apkModeLocalOnly;
 /* 默认不预置任何服务器地址：公开分发的包里不该带作者的内网 IP。
    想给网页版预置一个，就显式传参：node build-single.mjs http://192.168.1.20:3400 */
 const serverAddr = apkMode ? '' : String(process.argv[2] || '').replace(/\/+$/, '');
@@ -62,13 +67,16 @@ if (!html.includes('<script src="personas.js"></script>')) {
 }
 html = html.replace('<script src="personas.js"></script>', () => `<script>\n${personaCode}\n</script>`);
 
-/* 6.4 云配置：公开模板 + 可选私有覆盖。都没有就内联一个空对象，账号功能自动关闭 */
+/* 6.4 云配置：公开模板 + 私有覆盖。都没有就内联一个空对象，账号功能自动关闭 */
 const cloudParts = [];
 for (const f of ['cloud.config.js', 'cloud.config.local.js']) {
-  /* APK 分发包跳过私有配置：空配置 = 账号入口隐藏 = 纯本机运行，
-     这也是「只发安装包、不开服务器」这个承诺能成立的前提。 */
-  if (f === 'cloud.config.local.js' && apkMode && !withCloud) continue;
+  /* 只有 --local-only 才跳过私有配置：那是刻意打一个纯本机包 */
+  if (f === 'cloud.config.local.js' && apkModeLocalOnly) continue;
   if (fs.existsSync(path.join(DIR, f))) cloudParts.push(read(f));
+}
+/* 分发包要带账号，却找不到本机配置 —— 早点喊，别等装到手机上才发现账号入口没了 */
+if (apkMode && withCloud && !fs.existsSync(path.join(DIR, 'cloud.config.local.js'))) {
+  console.warn('⚠ 没有 cloud.config.local.js：这个包会退化成纯本机模式（账号入口不显示）');
 }
 if (!cloudParts.length) cloudParts.push('window.YCY_CLOUD = {};');
 {
@@ -122,9 +130,9 @@ if (apkMode) {
   const assetsDir = path.join(DIR, 'android', 'assets', 'www');
   fs.mkdirSync(assetsDir, { recursive: true });
   const out = path.join(assetsDir, 'index.html');
-  /* 兜底：分发包里出现云端密钥就直接失败，别等发布之后才发现 */
-  if (!withCloud && /wbpk_[A-Za-z0-9_]{20,}/.test(html)) {
-    throw new Error('APK 资源里出现了云端 publishableKey —— cloud.config.local.js 被误打包了');
+  /* local-only 包必须是干净的：出现云端标识就说明配置漏进来了，直接失败 */
+  if (apkModeLocalOnly && /wbpk_[A-Za-z0-9_]{20,}/.test(html)) {
+    throw new Error('--local-only 包里出现了云端 publishableKey —— cloud.config.local.js 被误打包了');
   }
   fs.writeFileSync(out, html, 'utf8');
   for (const f of ['pet-idle.webm', 'pet-happy.webm']) {
